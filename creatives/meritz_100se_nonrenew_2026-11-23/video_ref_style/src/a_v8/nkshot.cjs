@@ -1,0 +1,3 @@
+const {chromium}=require('playwright');(async()=>{const b=await chromium.launch();const p=await b.newPage({viewport:{width:1080,height:1920}});
+for(const n of process.argv.slice(2)){await p.goto('file://'+__dirname+'/'+n+'.html');await p.evaluate(()=>document.fonts.ready);await p.waitForTimeout(250);await p.screenshot({path:__dirname+'/'+n+'.png',omitBackground:true});
+const r=await p.evaluate(()=>{const e=document.querySelector('.row');const rs=[...e.children].map(c=>c.getBoundingClientRect());return [Math.min(...rs.map(x=>x.left)),Math.min(...rs.map(x=>x.top)),Math.max(...rs.map(x=>x.right)),Math.max(...rs.map(x=>x.bottom))]});console.log(n,JSON.stringify(r))}await b.close()})()
