@@ -259,5 +259,10 @@ for i, sl in enumerate(p.slides):
             for k in ['간편', '재검', '시바', '1분', '맞춤', '소견', '청약']:
                 if k in sh.text_frame.text:
                     print('LEFT', i + 1, sh.name, k, sh.text_frame.text[:60].replace('\n', '|'))
+if WHICH == 'A':
+    import sys as _s
+    _s.path.insert(0, K)
+    from evidence import add_evidence
+    add_evidence(p, 'S#3')
 p.save(OUT)
 print('saved', OUT, 'scenes', n)
