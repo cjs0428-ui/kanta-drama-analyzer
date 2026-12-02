@@ -32,7 +32,7 @@ html{background:#5B2B70}html,body{width:1080px;height:1920px;overflow:hidden;fon
 #pg{height:14px;border-radius:7px;background:#eee;margin-top:18px;overflow:hidden}#pg div{height:100%;width:0;background:linear-gradient(90deg,#B32A46,#5B2B70)}
 #res{position:absolute;zoom:1.25;left:-330px;top:-230px;width:660px;height:460px;border-radius:30px;background:#fff;color:#222;opacity:0;padding:30px 40px}
 .tg{display:inline-block;font-size:24px;font-weight:700;padding:6px 14px;border-radius:10px;background:#FDE2E2;color:#E5322B;margin:0 6px}
-#free{position:absolute;left:-500px;top:-500px;width:1000px;height:auto;opacity:0;filter:drop-shadow(0 10px 18px rgba(0,0,0,.35))}
+#free{position:absolute;left:-345px;top:-690px;width:800px;height:auto;opacity:0;filter:drop-shadow(0 10px 18px rgba(0,0,0,.35))}
 .ob{position:absolute;opacity:0;will-change:transform}
 #disc{position:absolute;left:0;right:0;top:1574px;height:216px;background:rgba(30,8,38,.62);text-align:center;z-index:7;padding-top:19px}#disc .dt{font-size:48px;font-weight:600;line-height:1.22;letter-spacing:-1.6px;color:#fff}#disc .ds{margin-top:8px;font-size:24px;font-weight:500;color:rgba(255,255,255,.88)}
 #bar{position:absolute;left:0;right:0;bottom:0;height:130px;background:#4A1C47;display:flex;align-items:center;justify-content:center;font-size:44px;font-weight:700;letter-spacing:-1px;z-index:6}
@@ -124,7 +124,7 @@ function render(t){
   F('o_mdoc',SC[2]+0.5,SC[3],(p,k)=>`translateY(${(1-eo(p))*300+Math.sin(k*4)*8}px) rotate(${Math.sin(k*3)*3}deg)`);
   F('o_mw',SC[4]+0.45,END,(p,k)=>`translate(${(1-eo(p))*-300}px,${Math.sin(k*4)*8}px) rotate(${Math.sin(k*3)*3}deg) scale(${cl(back(p),0,1.15)})`);
   // sparkles burst on stamp
-  {const a=SC[4]+0.31,k=t-a,box=$('sparks');if(k>0&&k<1.2){let h='';for(let i=0;i<14;i++){const ang=i/14*6.283,r=160+eo(k/0.6)*380,x=540+Math.cos(ang)*r*1.2,y=900+Math.sin(ang)*r;h+=`<div style="position:absolute;left:${x}px;top:${y}px;width:22px;height:22px;border-radius:50%;background:${i%2?'#FFF3A3':'#fff'};opacity:${1-k/1.2};z-index:8"></div>`}box.innerHTML=h}else box.innerHTML=''}
+  {const a=SC[4]+0.31,k=t-a,box=$('sparks');if(k>0&&k<1.2){let h='';for(let i=0;i<14;i++){const ang=i/14*6.283,r=160+eo(k/0.6)*380,x=595+Math.cos(ang)*r*1.2,y=770+Math.sin(ang)*r;h+=`<div style="position:absolute;left:${x}px;top:${y}px;width:22px;height:22px;border-radius:50%;background:${i%2?'#FFF3A3':'#fff'};opacity:${1-k/1.2};z-index:8"></div>`}box.innerHTML=h}else box.innerHTML=''}
   $('end').style.opacity=eo(seg(t,END,END+.35));
 }
 window.render=render;render(+(new URLSearchParams(location.search).get('t')||0));
