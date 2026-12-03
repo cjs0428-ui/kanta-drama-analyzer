@@ -53,7 +53,7 @@ def note_cover(s):
 # ======================================================================== META
 def tpl_meta():
     tmp = O + '_tmp_meta.pptx'
-    meta_v2.build(tmp)
+    meta_v2.build(tmp, keep_expo=True)
     p = Presentation(tmp)
     S = list(p.slides)
     # drop 카드2·3 pages (index 10, 11) – 카드 수만큼 복제해서 사용
@@ -81,7 +81,7 @@ def tpl_meta():
         if i == 10:
             return ['컬렉션 / 캐러셀', '최종 노출 화면 캡처']
         return ['증빙 자료 캡처 삽입', '(출처 페이지 · 해당 문구 표시)']
-    ph_pictures(p, {3, 5, 6, 7, 8, 9, 10, 11}, lines)
+    ph_pictures(p, {5, 6, 7, 8, 9, 10, 11}, lines)
     # card page note: 카드 수만큼 복제
     for sh in S[9].shapes:
         if sh.has_text_frame and sh.text_frame.text.startswith('※ 컬렉션 하단 카드'):

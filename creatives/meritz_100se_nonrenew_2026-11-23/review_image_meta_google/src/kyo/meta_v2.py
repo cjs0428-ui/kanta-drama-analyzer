@@ -59,7 +59,7 @@ def mark_mockup(s, body_box, img_box, bar_boxes, img_sub, cards=None):
     legend(s, 8.85, 0.98)
 
 
-def build(out, template=False):
+def build(out, template=False, keep_expo=False):
     p = Presentation(D + '심의안_메타_100세_이미지(놀란메리·컬렉션)_정규심의.pptx')
     S = list(p.slides)
     # 1 cover: 협회 심의필 번호 행 추가
@@ -67,11 +67,11 @@ def build(out, template=False):
     # 3~5 증빙 및 가이드
     chip(find(S[2], '직사각형 7'), f'{TAG_EV} 매체 가이드', 3.9)
     EXP = K + 'expo/'
-    for n, f in (('그림 2', 'r1.png'), ('그림 5', 'r2.png')):
+    for n, f in (() if keep_expo else (('그림 2', 'r1.png'), ('그림 5', 'r2.png'))):
         pc = find(S[3], n)
         set_blob(S[3], pc, EXP + f)
         pc.height = Emu(int(pc.width * 846 / 2700))
-    chip(find(S[3], '직사각형 4'), f'{TAG_EV} 노출 지면 예시_메타(페이스북·인스타그램)', 10.0)
+    chip(find(S[3], '직사각형 4'), f'{TAG_EV} 노출 지면 예시_메타' + ('(인스타그램)' if keep_expo else '(페이스북·인스타그램)'), 10.0)
 
     # 6 [심의원안1] 놀란메리 mockup
     s = S[5]
