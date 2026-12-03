@@ -70,6 +70,8 @@ def tpl_meta():
                 cell_text(r.cells[1], v)
     # placeholders
     def lines(i, pic, r):
+        if i == 3:
+            return ['메타 광고 관리자 노출 미리보기 캡처 삽입 (실제 소재)']
         if i in (5, 6):
             return ['[심의원안1] 이미지 삽입', '대표 사이즈 1종', '협회 심의필 포함']
         if i == 7:
@@ -79,7 +81,7 @@ def tpl_meta():
         if i == 10:
             return ['컬렉션 / 캐러셀', '최종 노출 화면 캡처']
         return ['증빙 자료 캡처 삽입', '(출처 페이지 · 해당 문구 표시)']
-    ph_pictures(p, {5, 6, 7, 8, 9, 10, 11}, lines)
+    ph_pictures(p, {3, 5, 6, 7, 8, 9, 10, 11}, lines)
     # card page note: 카드 수만큼 복제
     for sh in S[9].shapes:
         if sh.has_text_frame and sh.text_frame.text.startswith('※ 컬렉션 하단 카드'):
@@ -107,22 +109,22 @@ def tpl_google():
     S = list(p.slides)
     replace_all(p, GEN)
     # 텍스트 표 → 입력칸
-    for sh in S[3].shapes:
+    for sh in S[4].shapes:
         if sh.has_table:
             for k, row in enumerate(list(sh.table.rows)[1:], 1):
                 c = row.cells[1]
                 if c.text_frame.paragraphs[0].runs:
                     rr = c.text_frame.paragraphs[0].runs; rr[0].text = f'[심의 문구 {k} 입력]'
                     for x in rr[1:]: x.text = ''
-    clear_body(p, [5], ['나이 들수록 늘어나는'], '[기본문구 / 설명 입력]')
-    ph_pictures(p, {5}, lambda i, pic, r: ['이미지'])
+    clear_body(p, [3, 4], ['나이 들수록 늘어나는'], '[기본문구 / 설명 입력]')
+    ph_pictures(p, {3, 4}, lambda i, pic, r: ['이미지'])
     ph_pictures(p, {6}, lambda i, pic, r: ['증빙 자료 캡처 삽입', '(출처 페이지 · 해당 문구 표시)'])
     for sh in S[6].shapes:
         if sh.has_text_frame and sh.text_frame.text.startswith('-기관'):
             set_text(sh, ['-기관: [자료 발표 기관]', '-자료명: [보도자료/통계명] (발표일) 페이지', '-내용: [소재 내 문구와 대응되는 원문 수치]', '-URL: [출처 링크]'])
         if sh.has_text_frame and sh.text_frame.text.startswith('https://'):
             set_text(sh, '[출처 URL]')
-    replace_all(p, [('5p', 'np'), ('심의원안2 ‘[증빙 대상 문구]’', '심의원안N ‘[증빙 대상 문구]’')], slides={6})
+    replace_all(p, [('6p', 'np'), ('심의원안2 ‘[증빙 대상 문구]’', '심의원안N ‘[증빙 대상 문구]’')], slides={6})
     note_cover(S[0])
     cover_clear(S[0], '')
     guide_slide(p, S[2], {'직사각형 4'}, '직사각형 4', '[작성 가이드] 접수 시 삭제',
