@@ -16,41 +16,21 @@ def build(out, img=IMG, name='놀란메리'):
     S = list(p.slides)
     chip(find(S[2], '직사각형 4'), f'{TAG_EV} 노출 지면 예시_구글 퍼포먼스맥스', 7.6)
 
-    # [심의원안1] 준법심의 영역 (텍스트 표)
+    # [심의원안1] 준법심의 영역: 기존 페이지 그대로, 칩/제목만 표기
+    s = S[3]
+    chip(find(s, '직사각형 36'), '[심의원안1] 준법심의 영역', 3.0)
     s = S[4]
-    set_text(find(s, 'TextBox 9'), '[심의원안1] 준법심의 영역 · 광고 제목 / 긴 광고 제목 / 설명')
-    set_text(find(s, '직사각형 2'), '준법심의 대상 (협회심의 비대상) · 이미지는 [심의원안2] 협회심의 영역에 별도 기재')
-    geom(find(s, '직사각형 2'), w=9.0)
-    frame(s, 3.45, 1.78, 9.25, 4.82, 'jun', pad=0.0)
-    legend(s, 8.85, 0.68)
+    set_text(find(s, 'TextBox 9'), '[심의원안1] 준법심의 영역 / 광고 제목, 긴 광고 제목, 설명')
 
-    # [심의원안2] 협회심의 영역 (이미지만)
+    # [심의원안2] 협회심의 영역: 이미지 1개만
     s2 = dup_slide(p, S[3])
-    keep = {'직사각형 35', '직사각형 36', '직사각형 11'}
+    keep = {'직사각형 35', '직사각형 36'}
     for sh in list(s2.shapes):
         if sh.name not in keep:
             remove(sh)
-    chip(find(s2, '직사각형 36'), '[심의원안2]')
-    set_text(find(s2, '직사각형 11'), [
-        '협회심의 영역: 이미지만 기재 (광고 제목·긴 광고 제목·설명 텍스트는 [심의원안1] 준법심의 영역)',
-        '정규심의 대표 사이즈 1080x1080 1종 · 1200x628 / 1080x1920 등 사이즈 vari는 변경심의로 별도 접수'])
-    s2.shapes.add_picture(img, Inches(4.37), Inches(1.6), Inches(4.6), Inches(4.6))
-    frame(s2, 4.37, 1.6, 4.6, 4.6, 'kyo', pad=0.04)
-    tb(s2, 4.37, 6.25, 4.6, 0.33, f'{name} · 1080 x 1080 (대표 사이즈)', size=11, bold=True, align='center')
-    label(s2, 9.45, 3.59, 3.4, 'kyo', '협회심의 대상', f'{name} · 이미지 내 협회 심의필 기재')
-    arrow(s2, 9.45, 3.9, 9.03, 3.9, 'kyo')
-    tb(s2, 1.85, 0.97, 6.0, 0.32, f'소재명: {name} (PMAX 이미지 애셋)', size=11, bold=True)
-    legend(s2, 8.85, 0.98)
-
-    # [심의원안1] 준법심의 영역 · 노출 조합 예시 (기존 목업 유지)
-    s = S[3]
-    chip(find(s, '직사각형 36'), '[심의원안1] 노출 조합 예시', 3.0)
-    for n in ('직사각형 45', '직사각형 26', '직사각형 39'):
-        line_style(find(s, n), BLUE, 2.5, dash=True)
-    set_text(find(s, 'TextBox 66'), '*① 기본문구 ② 제목 ③ 행동유도 = 준법심의 대상 / 이미지는 [심의원안2] 협회심의 영역에서 심의')
-    geom(find(s, 'TextBox 66'), x=4.9, w=8.2)
-    tb(s, 3.1, 0.97, 4.6, 0.32, '준법심의 영역 · 이미지 + 텍스트 자동 조합 노출', size=11, bold=True)
-    legend(s, 8.85, 0.98)
+    chip(find(s2, '직사각형 36'), '[심의원안2] 협회심의 영역', 3.0)
+    s2.shapes.add_picture(img, Inches(4.37), Inches(1.55), Inches(4.6), Inches(4.6))
+    tb(s2, 4.37, 6.2, 4.6, 0.33, '1080 x 1080', size=12, bold=True, align='center')
 
     # [증빙 및 가이드] 증빙
     s = S[5]
