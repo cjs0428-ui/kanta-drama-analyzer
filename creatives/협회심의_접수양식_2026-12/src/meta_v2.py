@@ -72,7 +72,6 @@ def build(out, template=False):
         set_blob(S[3], pc, EXP + f)
         pc.height = Emu(int(pc.width * 846 / 2700))
     chip(find(S[3], '직사각형 4'), f'{TAG_EV} 노출 지면 예시_메타(페이스북·인스타그램)', 10.0)
-    chip(find(S[4], '직사각형 3'), f'{TAG_EV} 기획의도', 3.9)
 
     # 6 [심의원안1] 놀란메리 mockup
     s = S[5]

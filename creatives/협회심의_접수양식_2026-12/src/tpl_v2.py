@@ -168,7 +168,6 @@ def tpl_tiktok():
     legend(s, 8.85, 0.98)
     # 기획의도
     s = S[4]
-    set_text(find(s, 'Google Shape;982;g31935db2f39_1_1452'), f'{TAG_EV} 기획의도')
     for sh in s.shapes:
         if sh.has_table:
             for c, v in zip(sh.table.rows[1].cells, ['[소구점 입력]', '[메시지 입력]', '[스크립트 / 나레이션 입력]']):
