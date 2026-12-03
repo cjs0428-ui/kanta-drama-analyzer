@@ -175,3 +175,58 @@ if __name__ == '__main__':
     google_meri(OUT + '심의안_구글PMAX_100세_이미지(놀란메리)_협회심의.pptx')
     google_carousel(OUT + '심의안_구글PMAX_100세_이미지(캐러셀)_협회심의.pptx')
     print('ok')
+
+
+def meta_combined(out, ev):
+    """메타 놀란메리 + 캐러셀 1개 파일: [심의원안1] 놀란메리, [심의원안2~5] 캐러셀 메인·카드1~3"""
+    tmp = O + '_f_meta.pptx'
+    tpl_v4.meta_image(tmp)
+    p = Presentation(tmp)
+    S = list(p.slides)
+    mock, enl, ev_pg = S[5], S[6], S[7]
+    col_mock = dup_slide(p, mock)
+    col_enl = [dup_slide(p, enl) for _ in CAROUSEL]
+    combo = dup_slide(p, ev_pg)
+    fill_cover(S[0])
+    t = [sh for sh in S[4].shapes if sh.has_table][0].table
+    for row in t.rows:
+        lab = row.cells[0].text.strip()
+        if lab == '타겟':
+            cell_set(row.cells[1], '메타 지면 광고에 노출되는 유저')
+        if lab == '소구점':
+            cell_set(row.cells[1], '공감 + 비갱신형(가입할 때 정한 보험료 그대로) 소구')
+        if lab == '기획 의도':
+            set_text_shape_like(row.cells[1], ['[심의원안1] 놀란메리: ' + INTENT_MERI[2:],
+                                               '[심의원안2~5] 캐러셀: ' + INTENT_COL[2:]], None, None, None)
+    # [심의원안1] 놀란메리
+    meta_mockup(mock, BODY_MERI, SRC + '놀란메리_1080x1080.png', '놀란메리')
+    meta_enlarge(enl, SRC + '놀란메리_1080x1080.png', '놀란메리', '[심의원안1] 확대 버전')
+    # [심의원안2~5] 캐러셀
+    f0, n0 = CAROUSEL[0]
+    meta_mockup(col_mock, BODY_COL, SRC + f0, n0)
+    set_text(find(col_mock, 'TextBox 21'), '※ 캐러셀 하단 카드 3종은 이미지 1장 = 1페이지로 심의원안3~5에 기재 / 조합 노출 화면은 [증빙 및 가이드]')
+    replace_in_shape(find(col_mock, 'Rounded Rectangle 69'), '심의원안1', '심의원안2')
+    header(col_mock, '[심의원안2]')
+    for k, (ns, (f, n)) in enumerate(zip(col_enl, CAROUSEL), 2):
+        meta_enlarge(ns, SRC + f, n, '[심의원안2] 확대 버전' if k == 2 else f'[심의원안{k}]',
+                     '컬렉션 메인' if k == 2 else f'컬렉션 카드{k - 2}')
+    # [증빙 및 가이드] 캐러셀 조합 노출 예시
+    _, _, combo_img = ev
+    pc = find(combo, 'Picture 8')
+    set_blob(combo, pc, combo_img)
+    geom(pc, 3.95, 1.06, 3.47, 5.99)
+    set_text(find(combo, '직사각형 5'), ['캐러셀 조합 노출 예시', '',
+                                       '- 상단 기본문구 · 하단 제목 · 행동유도: 준법심의 대상 (심의원안2 문구)', '',
+                                       '- 메인 이미지 4컷 만화: 심의원안2', '',
+                                       '- 하단 카드 3종: 심의원안3~5', '',
+                                       '※ 최종 노출 화면 예시로 심의 대상 아님'])
+    header(combo, f'{TAG_EV} 캐러셀 조합 노출 예시 · 심의 대상 아님')
+    # [증빙 및 가이드] 증빙자료 (심의원안1)
+    ev_pic, ev_txt, _ = ev
+    set_blob(ev_pg, find(ev_pg, 'Picture 8'), ev_pic)
+    set_text(find(ev_pg, '직사각형 5'), ev_txt.split('\n'))
+    tb(ev_pg, 0.35, 0.58, 9.0, 0.4, '심의원안1 (6~7p) ‘65세 이상 1인당 병원비 2.4배’ 문구 증빙', size=14, bold=True)
+    header(ev_pg, f'{TAG_EV} 증빙자료')
+    drop_guide(p)
+    reorder(p, S[:7] + [col_mock] + col_enl + [combo, ev_pg])
+    compress(p); renumber(p); p.save(out)
