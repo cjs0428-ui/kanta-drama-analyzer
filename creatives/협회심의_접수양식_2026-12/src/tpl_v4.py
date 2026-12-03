@@ -179,7 +179,6 @@ def tiktok_video(out):
     p = Presentation(TT_BASE)
     S = list(p.slides)
     section(p, '틱톡', '영상')
-    tt_fix_mockup(S[5])
     s = S[6]
     clear_shapes(s, {'상단 띠 가림', '직사각형 35', 'Rectangle 43', 'Rectangle 44'})
     pages = scene_pages(p, s, '[심의원안1] 영상 장면 구성')
@@ -196,16 +195,9 @@ def tiktok_image(out):
     p = Presentation(TT_BASE)
     S = list(p.slides)
     section(p, '틱톡', '이미지')
-    # 매체 가이드
-    set_text(find(S[2], 'TextBox 6'), ['틱톡 광고 가이드', 'https://ads.tiktok.com/help/', '',
-                                       '- 게재 지면: TikTok 추천(For You) 피드 인피드 광고 (이미지 · 캐러셀)',
-                                       '- 대표 사이즈 1종 정규심의 (예: 세로 9:16 1080×1920)',
-                                       '- 화면 하단·우측에 표시 이름(계정명), 광고 텍스트, CTA 버튼, 아이콘 UI가 겹쳐 노출됨',
-                                       '  → 주요 문구·고지·협회 심의필은 UI와 겹치지 않도록 배치 검토'])
     replace_in_shape(find(S[3], '직사각형 48'), '영상소재', '이미지소재')
     # [심의원안1] 목업 (이미지)
     s = S[5]
-    tt_fix_mockup(s)
     replace_in_shape(find(s, '직사각형 11'), '영상소재', '이미지소재')
     set_text(find(s, 'TextBox 15'), '소재명: [소재명] (단일 이미지 · 대표 사이즈 1080x1920)')
     set_text(find(s, 'TextBox 21'), '※ 텍스트 vari, 이미지 내 색상·배경 변경, 사이즈 vari 등은 변경심의로 진행')
