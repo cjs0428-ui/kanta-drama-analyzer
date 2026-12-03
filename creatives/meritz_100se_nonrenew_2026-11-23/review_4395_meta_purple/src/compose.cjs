@@ -39,6 +39,7 @@ const FONT = '/tmp/claude-0/-home-user-kanta-drama-analyzer/841a2249-e19b-55c1-8
         Object.assign(d.style, {left: t.x + 'px', top: t.y + 'px', fontSize: t.size + 'px', fontWeight: t.weight || 800, color: t.color || '#fff',
           lineHeight: t.lh || 1.25, letterSpacing: (t.ls ?? -1) + 'px', textAlign: t.align || 'left'});
         if (t.align === 'center') { d.style.left = '0'; d.style.width = j.W + 'px'; }
+        if (t.align === 'right') { d.style.whiteSpace = 'nowrap'; }
         if (t.w) d.style.width = t.w + 'px';
         document.body.appendChild(d);
       }
