@@ -527,13 +527,25 @@ const ro = new ResizeObserver(() => { drawLine(); drawStack(); });
 ro.observe($('#f1')); ro.observe($('#f2'));
 
 /* ---------- input ---------- */
+function dailyFromPerf(P){
+  const dates = [...new Map(P.recs.filter(x => x.dt).map(x => [x.dt.key, x.dt])).values()].sort((a, b) => a.key - b.key);
+  const nets = [...new Set(P.recs.map(x => x.net))], u = P.unit[P.ci] || {pre:'', suf:''};
+  const series = nets.map(n => ({name:n, v:dates.map(d => valOf(P.recs.filter(x => x.net === n && x.dt && x.dt.key === d.key), P.ci))}));
+  return {dates, metrics:[{name:P.head[P.ci], unit:{pre:u.pre, suf:u.suf}, series}]};
+}
 function load(text, name, only){
   const rows = parseCSV(text), errs = [];
-  let ok = false;
-  if (only !== 'p') try { const data = build(rows); st.data = data; { const ex = data.metrics.findIndex(m => /^(비용|cost)$/i.test(m.name)); st.metric = ex >= 0 ? ex : Math.max(0, data.metrics.findIndex(m => /비용|cost/i.test(m.name))); } st.hidden.clear(); st.file = name; ok = true; } catch (e){ errs.push(e.message); }
-  if (only !== 'd') try { st.p = buildPerf(rows); st.pfile = name; st.pf.clear(); st.pg = ''; st.pm = st.p.dated ? st.pm : 'net'; st.px.clear(); ok = true; } catch (e){ errs.push(e.message); }
+  let P = null, data = null;
+  if (only !== 'd') try { P = buildPerf(rows); } catch (e){ errs.push(e.message); }
+  if (only !== 'p'){
+    // a performance report feeds the daily section with its cost column only, and only when it has a day segment
+    if (P){ if (P.dated && P.ci >= 0) data = dailyFromPerf(P); }
+    else try { data = build(rows); } catch (e){ errs.unshift(e.message); }
+  }
+  if (P){ st.p = P; st.pfile = name; st.pf.clear(); st.pg = ''; st.pm = P.dated ? st.pm : 'net'; st.px.clear(); }
+  if (data){ const ex = data.metrics.findIndex(m => /^(비용|cost)$/i.test(m.name)); st.data = data; st.metric = ex >= 0 ? ex : Math.max(0, data.metrics.findIndex(m => /비용|cost/i.test(m.name))); st.hidden.clear(); st.file = name; }
   const er = $('#err');
-  if (ok){ er.hidden = true; if (st.data) render(); else renderPerf(); }
+  if (P || data){ er.hidden = true; if (st.data) render(); else renderPerf(); }
   else { er.textContent = `${name}: ${errs[0]}`; er.hidden = false; }
 }
 async function readFile(f, only){
