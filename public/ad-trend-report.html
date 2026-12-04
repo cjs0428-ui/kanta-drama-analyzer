@@ -117,6 +117,24 @@ h2{font-size:20px;margin:0;letter-spacing:-.01em}
     <p class="msg" id="tblMsg"></p>
   </section>
 
+  <section class="panel">
+    <div class="ph"><h2>일별 지면별 비중</h2>
+      <div class="row" style="margin:0"><button type="button" class="up" data-save="cvNet" data-file="network-share" data-msg="netMsg">PNG 저장</button><button type="button" class="up" data-copy="cvNet" data-msg="netMsg">이미지 복사</button></div>
+    </div>
+    <p class="note">그날 지면 비용 합계 중 각 지면이 차지한 비중입니다.</p>
+    <div class="cv-wrap"><canvas id="cvNet" role="img" aria-label="일별 지면별 비중 표"></canvas></div>
+    <p class="msg" id="netMsg"></p>
+  </section>
+
+  <section class="panel">
+    <div class="ph"><h2>일별 전환 지표</h2>
+      <div class="row" style="margin:0"><button type="button" class="up" data-save="cvConv" data-file="conversion" data-msg="convMsg">PNG 저장</button><button type="button" class="up" data-copy="cvConv" data-msg="convMsg">이미지 복사</button></div>
+    </div>
+    <p class="note">지면 열을 뺀 비용·설치·가입·노출 지표만 모은 표입니다.</p>
+    <div class="cv-wrap"><canvas id="cvConv" role="img" aria-label="일별 전환 지표 표"></canvas></div>
+    <p class="msg" id="convMsg"></p>
+  </section>
+
   <p class="foot">읽는 열: 날짜(date_), 비용(Cost), 인스톨(installs), 가입(signup), 노출(impression), 클릭(click), 지면 열(YouTube·Google 검색·GDN·검색 파트너). CPi·CPM·CTR·CPA(signup) 열이 있으면 일별 값은 그대로 쓰고, 구간 합계와 이동평균은 합계끼리 나눠 다시 계산합니다. 가입 전환율 = signup ÷ install. 데이터는 브라우저 안에서만 처리됩니다.</p>
 </div></main>
 
@@ -317,7 +335,7 @@ function render(){
   $('#chips').innerHTML = ORDER.filter(avail).map(k => `<button type="button" class="chip" data-k="${k}" aria-pressed="${st.on.has(k)}">${esc(k === 'share' ? '지면 비중' : MET[k].name().replace(/ \(.*\)$/, ''))}</button>`).join('');
   $('#ma').checked = st.ma;
   document.querySelectorAll('#netMode button').forEach(b => b.setAttribute('aria-pressed', b.dataset.m === st.netMode));
-  drawTrend(); drawTable();
+  drawTrend(); drawTables();
 }
 
 /* ---------- trend stack (SVG, also exported as PNG) ---------- */
@@ -411,29 +429,40 @@ $('#trend').addEventListener('pointerdown', hover);
 $('#trend').addEventListener('pointerleave', () => { $('#trend .tip').hidden = true; const h = $('#trend .hov'); if (h) h.innerHTML = ''; });
 
 /* ---------- canvas table with data bars ---------- */
-function tableCols(){
+function tableCols(kind){
   const D = st.D, c = [{h:'날짜', t:i => `${dfull(D.dates[i])} (${DOW[D.dates[i].dow]})`, left:true}];
   const add = (k, h, bar) => { if (avail(k)) c.push({h, k, bar, v:i => i < 0 ? agg(k, [...Array(D.n).keys()]) : day(k, i), sumTotal:MET[k].vol}); };
-  add('cost', 'Cost'); add('inst', 'Installs'); add('cpi', 'CPi', LIGHT.s[4]); add('sign', 'Signup'); add('cpas', 'CPA(signup)');
-  add('cvr', '가입 CVR', LIGHT.s[5]); add('impr', 'Impression', LIGHT.s[0]); add('click', 'Click'); add('ctr', 'CTR'); add('cpm', 'CPM', LIGHT.s[7]);
-  D.nets.forEach((nt, q) => c.push({h:nt.name + (st.netMode === 'share' ? ' 비중' : ''), bar:LIGHT.s[nt.slot], net:true,
-    v:i => { const I = i < 0 ? [...Array(D.n).keys()] : [i]; if (st.netMode === 'raw') return sum(I.map(j => nt.v[j])); const t = sum(I.map(j => sum(D.nets.map(z => z.v[j])))); return t ? sum(I.map(j => nt.v[j])) / t * 100 : null; },
-    f:v => v == null ? '–' : st.netMode === 'share' ? v.toFixed(1) + '%' : nt.unit.pre + Math.round(v).toLocaleString('en-US') + nt.unit.suf}));
+  if (kind !== 'net'){
+    add('cost', 'Cost'); add('inst', 'Installs'); add('cpi', 'CPi', LIGHT.s[4]); add('sign', 'Signup'); add('cpas', 'CPA(signup)');
+    add('cvr', '가입 CVR', LIGHT.s[5]); add('impr', 'Impression', LIGHT.s[0]); add('click', 'Click'); add('ctr', 'CTR'); add('cpm', 'CPM', LIGHT.s[7]);
+  }
+  if (kind === 'conv') return c;
+  const mode = kind === 'net' ? 'share' : st.netMode;
+  D.nets.forEach(nt => c.push({h:nt.name + (mode === 'share' ? ' 비중' : ''), bar:LIGHT.s[nt.slot], net:true,
+    v:i => { const I = i < 0 ? [...Array(D.n).keys()] : [i]; if (mode === 'raw') return sum(I.map(j => nt.v[j])); const t = sum(I.map(j => sum(D.nets.map(z => z.v[j])))); return t ? sum(I.map(j => nt.v[j])) / t * 100 : null; },
+    f:v => v == null ? '–' : mode === 'share' ? v.toFixed(1) + '%' : nt.unit.pre + Math.round(v).toLocaleString('en-US') + nt.unit.suf}));
   return c;
 }
-function drawTable(){
-  const D = st.D, cv = $('#cv'), ctx = cv.getContext('2d'), cols = tableCols(), n = D.n;
+const TABLES = {all:{cv:'#cv', title:'일별 성과'}, net:{cv:'#cvNet', title:'일별 지면별 비중'}, conv:{cv:'#cvConv', title:'일별 전환 지표'}};
+function drawTables(){ if (!st.D) return; Object.keys(TABLES).forEach(drawTable); }
+function drawTable(kind){
+  const D = st.D, T = TABLES[kind], cv = $(T.cv), ctx = cv.getContext('2d'), cols = tableCols(kind), n = D.n;
   const F = '13px "IBM Plex Sans KR", system-ui, sans-serif', FB = '700 13px "IBM Plex Sans KR", system-ui, sans-serif', FH = '500 12px "IBM Plex Sans KR", system-ui, sans-serif';
   const txt = (c, i) => c.t ? (i < 0 ? '합계' : c.t(i)) : c.f ? c.f(c.v(i)) : (c.sumTotal && i < 0 ? fmt(c.k, agg(c.k, [...Array(n).keys()]) * n) : fmt(c.k, c.v(i)));
   ctx.font = FB;
   cols.forEach(c => { let w = 0; ctx.font = FH; w = ctx.measureText(c.h).width; ctx.font = FB; for (let i = -1; i < n; i++) w = Math.max(w, ctx.measureText(txt(c, i)).width); c.tw = 0; for (let i = -1; i < n; i++) c.tw = Math.max(c.tw, ctx.measureText(txt(c, i)).width); c.w = Math.ceil(Math.max(w, c.bar ? c.tw + 40 : 0)) + 26; });
+  const share = kind === 'net' || st.netMode === 'share';
+  const title = `${D.source ? D.source + ' ' : ''}${T.title}`, sub = `${dfull(D.dates[0])} ~ ${dfull(D.dates[n - 1])}  |  음영 행 = ${dlab(D.dates[st.pivot])}부터 이후 구간`;
+  const foot = kind === 'net' ? '합계 행: 기간 전체 지면 비용 합계 중 비중.' : `합계 행: 개수와 금액은 합계, 비율은 구간 합계로 다시 계산.${kind === 'all' && share ? ' 지면 열은 그날 지면 비용 합계 중 비중.' : ''}${avail('cvr') ? '  가입 CVR = signup ÷ install' : ''}`;
+  ctx.font = '700 18px "IBM Plex Sans KR", system-ui, sans-serif'; let minW = ctx.measureText(title).width; ctx.font = F; minW = Math.max(minW, ctx.measureText(sub).width); ctx.font = '12px "IBM Plex Sans KR", system-ui, sans-serif'; minW = Math.max(minW, ctx.measureText(foot).width);
+  const extra = Math.max(0, Math.ceil(minW) - sum(cols.map(c => c.w))); if (extra) cols[0].w += extra;
   const P = 22, TH = 58, HH = 34, RH = 28, W = P * 2 + sum(cols.map(c => c.w)), H = P + TH + HH + (n + 1) * RH + 34 + P, dpr = 2;
   cv.width = W * dpr; cv.height = H * dpr; cv.style.width = W + 'px'; cv.style.height = H + 'px';
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, W, H);
   ctx.fillStyle = LIGHT.ink; ctx.font = '700 18px "IBM Plex Sans KR", system-ui, sans-serif'; ctx.textBaseline = 'alphabetic';
-  ctx.fillText(`${D.source ? D.source + ' ' : ''}일별 성과`, P, P + 22);
-  ctx.font = F; ctx.fillStyle = LIGHT.mut; ctx.fillText(`${dfull(D.dates[0])} ~ ${dfull(D.dates[n - 1])}  |  음영 행 = ${dlab(D.dates[st.pivot])}부터 이후 구간`, P, P + 44);
+  ctx.fillText(title, P, P + 22);
+  ctx.font = F; ctx.fillStyle = LIGHT.mut; ctx.fillText(sub, P, P + 44);
   let y = P + TH; ctx.fillStyle = '#f5f6f8'; ctx.fillRect(P, y, W - P * 2, HH);
   let x = P; ctx.font = FH; ctx.fillStyle = LIGHT.mut; ctx.textBaseline = 'middle';
   cols.forEach(c => { const L = c.left || c.bar; ctx.textAlign = L ? 'left' : 'right'; ctx.fillText(c.h, L ? x + 10 : x + c.w - 10, y + HH / 2); c.x = x; x += c.w; });
@@ -453,9 +482,9 @@ function drawTable(){
     const ly = tot ? y : y + RH; ctx.beginPath(); ctx.moveTo(P, Math.round(ly) + .5); ctx.lineTo(W - P, Math.round(ly) + .5); ctx.stroke();
     y += RH;
   }
-  if (firstNet){ ctx.strokeStyle = '#d5d8dd'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(firstNet.x + .5, P + TH); ctx.lineTo(firstNet.x + .5, y); ctx.stroke(); }
+  if (firstNet && cols.indexOf(firstNet) > 1){ ctx.strokeStyle = '#d5d8dd'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(firstNet.x + .5, P + TH); ctx.lineTo(firstNet.x + .5, y); ctx.stroke(); }
   ctx.font = '12px "IBM Plex Sans KR", system-ui, sans-serif'; ctx.fillStyle = LIGHT.mut; ctx.textAlign = 'left';
-  ctx.fillText(`합계 행: 개수와 금액은 합계, 비율은 구간 합계로 다시 계산.${st.netMode === 'share' ? ' 지면 열은 그날 지면 비용 합계 중 비중.' : ''}  가입 CVR = signup ÷ install`, P, y + 20);
+  ctx.fillText(foot, P, y + 20);
 }
 
 /* ---------- saving ---------- */
@@ -469,11 +498,14 @@ async function saveBlob(blob, name, msgEl){
 }
 const stamp = () => dfull(st.D.dates[0]) + '_' + dfull(st.D.dates[st.D.n - 1]);
 const pngOf = cv => new Promise(r => cv.toBlob(r, 'image/png'));
+async function copyCanvas(cv, msgEl){
+  try { await navigator.clipboard.write([new ClipboardItem({'image/png':pngOf(cv)})]); msgEl.textContent = '이미지를 복사했습니다. 슬라이드나 문서에 붙여넣으세요.'; }
+  catch (e){ msgEl.textContent = '이 화면에서는 이미지 복사가 막혀 있습니다. PNG 저장을 써 주세요.'; }
+}
 $('#savePng').addEventListener('click', async () => saveBlob(await pngOf($('#cv')), `daily-table_${stamp()}.png`, $('#tblMsg')));
-$('#copyPng').addEventListener('click', async () => {
-  try { await navigator.clipboard.write([new ClipboardItem({'image/png':pngOf($('#cv'))})]); $('#tblMsg').textContent = '이미지를 복사했습니다. 슬라이드나 문서에 붙여넣으세요.'; }
-  catch (e){ $('#tblMsg').textContent = '이 화면에서는 이미지 복사가 막혀 있습니다. PNG 저장을 써 주세요.'; }
-});
+$('#copyPng').addEventListener('click', () => copyCanvas($('#cv'), $('#tblMsg')));
+document.querySelectorAll('[data-save]').forEach(b => b.addEventListener('click', async () => saveBlob(await pngOf(document.getElementById(b.dataset.save)), `${b.dataset.file}_${stamp()}.png`, document.getElementById(b.dataset.msg))));
+document.querySelectorAll('[data-copy]').forEach(b => b.addEventListener('click', () => copyCanvas(document.getElementById(b.dataset.copy), document.getElementById(b.dataset.msg))));
 $('#saveChart').addEventListener('click', async () => {
   const W = 1200, r = trendSVG(W, LIGHT), pad = 24;
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${W + pad * 2}" height="${r.H + pad * 2 + 40}" font-family="IBM Plex Sans KR, Apple SD Gothic Neo, Malgun Gothic, sans-serif"><rect width="100%" height="100%" fill="#ffffff"/>` +
@@ -506,7 +538,7 @@ $('#netMode').addEventListener('click', e => { const b = e.target.closest('butto
 const ro = new ResizeObserver(() => drawTrend()); ro.observe($('#trend'));
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => drawTrend());
 load(SAMPLE, SAMPLE_NAME);
-if (document.fonts) document.fonts.ready.then(() => { if (st.D){ drawTable(); drawTrend(); } });
+if (document.fonts) document.fonts.ready.then(() => { if (st.D){ drawTables(); drawTrend(); } });
 }
 </script>
 </body>
