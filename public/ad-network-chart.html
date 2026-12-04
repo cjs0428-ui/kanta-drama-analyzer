@@ -63,10 +63,13 @@ thead th{font-weight:500;color:var(--mut);font-size:13px}
 tfoot td{font-weight:700;border-bottom:0}
 .sw{width:10px;height:10px;border-radius:3px;flex:none;display:inline-block}
 .g{border-left:1px solid var(--rule)}
-thead tr:first-child th{color:var(--ink);font-size:14px;text-align:center}
-thead tr:first-child th:first-child{vertical-align:bottom;text-align:left}
-thead tr:first-child th:last-child{vertical-align:bottom;text-align:right}
+#tbl thead tr:first-child th{color:var(--ink);font-size:14px;text-align:left;border-bottom:0;padding-left:4px}
+#tbl thead tr:first-child th:first-child{color:var(--mut);font-size:13px;padding-left:10px}
+#tbl thead tr:first-child th.nb{border-left:0}
+.copy{font:inherit;color:inherit}
+.copy[data-done]{border-color:var(--s3)}
 thead tr:last-child th{text-align:right}
+thead tr:last-child th:first-child{text-align:left}
 td.sh,th.sh{color:var(--mut)}
 tfoot td.sh{font-weight:500}
 .hb{display:inline-flex;align-items:center;gap:6px;border:0;background:none;color:inherit;font:inherit;font-weight:500;cursor:pointer;padding:4px 6px;border-radius:6px;min-height:32px}
@@ -115,7 +118,7 @@ tfoot td.sh{font-weight:500}
 
   <div class="ctl" id="metricRow" hidden><span>지표</span><div class="seg" id="metricSeg"></div></div>
   <section class="panel">
-    <div class="ph"><h2>일별 데이터</h2></div>
+    <div class="ph"><h2>일별 데이터</h2><button type="button" class="up copy" data-t="tbl">표 복사</button></div>
     <p class="note">비중은 그날 합계 중 해당 지면의 비율입니다. 지면 이름을 누르면 아래 차트에서 켜고 끌 수 있습니다.</p>
     <div class="scroll"><table id="tbl"></table></div>
   </section>
@@ -139,7 +142,7 @@ tfoot td.sh{font-weight:500}
   </section>
 
   <section class="panel" id="perf">
-    <div class="ph"><h2>광고그룹 지면별 성과</h2><label class="up" for="file2">성과 CSV 올리기<input type="file" id="file2" accept=".csv,.tsv,.txt,text/csv"></label></div>
+    <div class="ph"><h2>광고그룹 지면별 성과</h2><span class="ctl" style="margin:0"><button type="button" class="up copy" data-t="ptbl">표 복사</button><label class="up" for="file2">성과 CSV 올리기<input type="file" id="file2" accept=".csv,.tsv,.txt,text/csv"></label></span></div>
     <p class="note" id="pNote"></p>
     <div class="ctl" id="pGroupRow" hidden><span>광고그룹</span><div class="seg" id="pGroup"></div></div>
     <div class="ctl"><span>지면 필터</span><div class="chips" id="pNets"></div></div>
@@ -302,8 +305,8 @@ function render(){
 
   const dayT = d.map((_, j) => sum(M.series.map(s => s.v[j])));
   const sh = (v, t) => t ? pct(v / t * 100) : '–';
-  $('#tbl').innerHTML = `<thead><tr><th rowspan="2">날짜</th>${M.series.map((s, i) => `<th colspan="2" class="g"><button type="button" class="hb" data-s="${i}" aria-pressed="${!st.hidden.has(s.name)}"><i class="sw" style="background:${col(i, s)}"></i>${esc(s.name)}</button></th>`).join('')}<th rowspan="2" class="g">합계</th></tr>` +
-    `<tr>${M.series.map(() => `<th class="g">${esc(M.name)}</th><th class="sh">비중</th>`).join('')}</tr></thead><tbody>` +
+  $('#tbl').innerHTML = `<thead><tr><th>지면</th>${M.series.map((s, i) => `<th class="g"><button type="button" class="hb" data-s="${i}" aria-pressed="${!st.hidden.has(s.name)}"><i class="sw" style="background:${col(i, s)}"></i>${esc(s.name)}</button></th><th class="nb"></th>`).join('')}<th class="g">합계</th></tr>` +
+    `<tr><th>날짜</th>${M.series.map(() => `<th class="g">${esc(M.name)}</th><th class="sh">비중</th>`).join('')}<th class="g">${esc(M.name)}</th></tr></thead><tbody>` +
     d.map((dt, j) => `<tr><td>${dt.y}.${dt.mo}.${dt.d} (${DOW[dt.dow]})</td>${M.series.map(s => `<td class="num g">${esc(fmt(s.v[j], u))}</td><td class="num sh">${sh(s.v[j], dayT[j])}</td>`).join('')}<td class="num g"><b>${esc(fmt(dayT[j], u))}</b></td></tr>`).join('') +
     `</tbody><tfoot><tr><td>합계</td>${totals.map(t => `<td class="num g">${esc(fmt(t, u))}</td><td class="num sh">${sh(t, T)}</td>`).join('')}<td class="num g">${esc(fmt(T, u))}</td></tr></tfoot>`;
   drawLine(); drawStack(); renderPerf();
@@ -568,6 +571,18 @@ $('#tbl').addEventListener('click', e => {
   render();
 });
 $('#metricSeg').addEventListener('click', e => { const bt = e.target.closest('button'); if (!bt) return; st.metric = +bt.dataset.i; st.hidden.clear(); render(); });
+document.addEventListener('click', async e => {
+  const bt = e.target.closest('.copy'); if (!bt) return;
+  const cell = c => { const t = c.innerText.replace(/\s+/g, ' ').trim();
+    if (!c.classList.contains('num')) return t;
+    const v = t.replace(/[^\d.%\-−]/g, '').replace('−', '-');
+    return v === '-' ? '' : v; };
+  const tsv = [...$('#' + bt.dataset.t).rows].map(r => [...r.cells].map(cell).join('\t')).join('\n');
+  const label = bt.textContent;
+  try { await navigator.clipboard.writeText(tsv); bt.textContent = '복사했습니다'; bt.dataset.done = ''; }
+  catch (err){ bt.textContent = '복사 실패: 표를 직접 선택해 복사해 주세요'; }
+  setTimeout(() => { bt.textContent = label; delete bt.dataset.done; }, 1800);
+});
 $('#modeSeg').addEventListener('click', e => { const bt = e.target.closest('button'); if (!bt) return; st.mode = bt.dataset.m; render(); });
 let dragN = 0;
 addEventListener('dragenter', e => { if (e.dataTransfer && [...e.dataTransfer.types].includes('Files')){ dragN++; $('#dz').hidden = false; } });
