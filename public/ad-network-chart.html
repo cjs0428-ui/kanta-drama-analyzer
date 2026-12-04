@@ -38,20 +38,6 @@ h1{font-size:clamp(26px,3.4vw,42px);line-height:1.12;letter-spacing:-.02em;margi
 .side{display:grid}
 .err{background:light-dark(#fdecec,#3a1f1f);border:1px solid light-dark(#f3b4b4,#6b3434);border-radius:8px;padding:10px 14px;margin:16px 0 0;font-size:14px}
 .ctl{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin-top:20px;font-size:14px;color:var(--mut)}
-.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;margin-top:18px}
-.kpi{display:flex;flex-direction:column;align-items:flex-start;text-align:left;border:1px solid var(--rule);border-radius:10px;padding:12px 14px;background:var(--bg);cursor:pointer;color:inherit;font:inherit;transition:opacity .15s}
-.kpi:hover{border-color:var(--mut)}
-.kpi:focus-visible{outline:2px solid var(--s1);outline-offset:2px}
-.kpi[aria-pressed=false]{opacity:.42}
-.kpi[aria-pressed=false] .sw{background:transparent!important;outline:1.5px solid var(--mut)}
-.kpi .nm{display:flex;gap:8px;align-items:center;font-size:14px;color:var(--mut);line-height:1.3}
-.sw{width:10px;height:10px;border-radius:3px;flex:none;display:inline-block}
-.kpi .v{font-size:26px;font-weight:700;line-height:1.2;margin-top:6px;white-space:nowrap}
-.kpi .d{font-size:13px;color:var(--mut);margin-top:2px}
-.kpi.total{background:var(--ink);color:var(--bg);border-color:var(--ink);cursor:default}
-.kpi.total .nm,.kpi.total .d{color:inherit;opacity:.78}
-.sharebar{display:flex;height:10px;gap:2px;margin-top:14px}
-.sharebar i{display:block;height:100%;border-radius:3px}
 .panel{border-top:1px solid var(--rule);padding-top:18px;margin-top:30px}
 .ph{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px 16px}
 h2{font-size:20px;margin:0;letter-spacing:-.01em}
@@ -74,14 +60,24 @@ table{border-collapse:collapse;width:100%;font-size:14px;margin-top:8px}
 th,td{padding:8px 10px;text-align:right;border-bottom:1px solid var(--rule);white-space:nowrap}
 th:first-child,td:first-child{text-align:left}
 thead th{font-weight:500;color:var(--mut);font-size:13px}
-thead th .sw{margin-right:6px;vertical-align:-1px}
-tfoot td{font-weight:700}
-tfoot tr:last-child td{font-weight:400;color:var(--mut);border-bottom:0}
+tfoot td{font-weight:700;border-bottom:0}
+.sw{width:10px;height:10px;border-radius:3px;flex:none;display:inline-block}
+.g{border-left:1px solid var(--rule)}
+thead tr:first-child th{color:var(--ink);font-size:14px;text-align:center}
+thead tr:first-child th:first-child{vertical-align:bottom;text-align:left}
+thead tr:first-child th:last-child{vertical-align:bottom;text-align:right}
+thead tr:last-child th{text-align:right}
+td.sh,th.sh{color:var(--mut)}
+tfoot td.sh{font-weight:500}
+.hb{display:inline-flex;align-items:center;gap:6px;border:0;background:none;color:inherit;font:inherit;font-weight:500;cursor:pointer;padding:4px 6px;border-radius:6px;min-height:32px}
+.hb:hover{background:var(--panel)}
+.hb:focus-visible{outline:2px solid var(--s1)}
+.hb[aria-pressed=false]{opacity:.45;text-decoration:line-through}
+.hb[aria-pressed=false] .sw{background:transparent!important;outline:1.5px solid var(--mut)}
 .dz{position:fixed;inset:0;display:grid;place-items:center;background:color-mix(in srgb,var(--bg) 85%,transparent);border:3px dashed var(--s1);font-size:22px;font-weight:700;z-index:9}
 .foot{font-size:13px;color:var(--mut);margin-top:14px}
-@media(max-width:700px){.top{grid-template-columns:1fr}.drop{min-width:0;flex-direction:row;gap:10px;padding:12px}.kpi .v{font-size:22px}}
-@media(max-width:600px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.kpi.total{grid-column:1/-1}.kpi .v{font-size:20px}table{font-size:13px}th,td{padding:6px 5px}}
-@media(prefers-reduced-motion:reduce){.kpi{transition:none}}
+@media(max-width:700px){.top{grid-template-columns:1fr}.drop{min-width:0;flex-direction:row;gap:10px;padding:12px}}
+@media(max-width:600px){table{font-size:13px}th,td{padding:6px 5px}}
 </style>
 </head>
 <body>
@@ -100,12 +96,15 @@ tfoot tr:last-child td{font-weight:400;color:var(--mut);border-bottom:0}
   <p class="err" id="err" role="alert" hidden></p>
 
   <div class="ctl" id="metricRow" hidden><span>지표</span><div class="seg" id="metricSeg"></div></div>
-  <div class="kpis" id="kpis"></div>
-  <div class="sharebar" id="share" aria-hidden="true"></div>
+  <section class="panel">
+    <div class="ph"><h2>일별 데이터</h2></div>
+    <p class="note">비중은 그날 합계 중 해당 지면의 비율입니다. 지면 이름을 누르면 아래 차트에서 켜고 끌 수 있습니다.</p>
+    <div class="scroll"><table id="tbl"></table></div>
+  </section>
 
   <section class="panel">
     <div class="ph"><h2>지면별 일별 시계열</h2></div>
-    <p class="note">칩을 눌러 지면을 켜고 끌 수 있습니다. 차트 위에 마우스를 올리면 그날 값이 보입니다.</p>
+    <p class="note">표 머리의 지면 이름을 눌러 지면을 켜고 끌 수 있습니다. 차트 위에 마우스를 올리면 그날 값이 보입니다.</p>
     <div class="fig" id="f1"><svg></svg><div class="tip" hidden></div></div>
   </section>
 
@@ -121,11 +120,7 @@ tfoot tr:last-child td{font-weight:400;color:var(--mut);border-bottom:0}
     <div class="fig" id="f2"><svg></svg><div class="tip" hidden></div></div>
   </section>
 
-  <section class="panel">
-    <div class="ph"><h2>일별 데이터</h2></div>
-    <div class="scroll"><table id="tbl"></table></div>
-    <p class="foot">Google Ads에서 받은 CSV(쉼표·탭 구분, UTF-8·UTF-16·EUC-KR)를 읽습니다. 열 이름이 「비용(Google 검색)」처럼 「지표(지면)」 형식이거나, 날짜·지면·지표가 각각 한 열인 세로형 보고서 모두 됩니다. 파일은 브라우저 안에서만 처리됩니다.</p>
-  </section>
+  <p class="foot">Google Ads에서 받은 CSV(쉼표·탭 구분, UTF-8·UTF-16·EUC-KR)를 읽습니다. 열 이름이 「비용(Google 검색)」처럼 「지표(지면)」 형식이거나, 날짜·지면·지표가 각각 한 열인 세로형 보고서 모두 됩니다. 파일은 브라우저 안에서만 처리됩니다.</p>
 </div></main>
 <div class="dz" id="dz" hidden>여기에 CSV를 놓으세요</div>
 
@@ -264,18 +259,16 @@ function render(){
   $('#metricRow').hidden = ms.length < 2;
   $('#metricSeg').innerHTML = ms.map((m, i) => `<button type="button" data-i="${i}" aria-pressed="${i === st.metric}">${esc(m.name)}</button>`).join('');
 
-  $('#kpis').innerHTML = `<div class="kpi total"><span class="nm">${esc(M.name)} 합계</span><span class="v num">${esc(fmt(T, u))}</span><span class="d">하루 평균 ${esc(fmt(T / n, u))}</span></div>` +
-    M.series.map((s, i) => { const t = trend(s.v);
-      return `<button type="button" class="kpi" data-s="${i}" aria-pressed="${!st.hidden.has(s.name)}"><span class="nm"><i class="sw" style="background:${col(i, s)}"></i>${esc(s.name)}</span><span class="v num">${esc(fmt(totals[i], u))}</span><span class="d">비중 ${T ? pct(totals[i] / T * 100) : '–'}${t && t.r !== null ? `, 첫 ${t.k}일 대비 ${trendTxt(t)}` : ''}</span></button>`; }).join('');
-  $('#share').innerHTML = T ? M.series.map((s, i) => totals[i] > 0 ? `<i style="flex:${totals[i]};background:${col(i, s)}" title="${esc(s.name)}"></i>` : '').join('') : '';
-
   const notes = {stack:'날마다 지면별 값을 쌓은 높이가 그날의 합계입니다.', cum:`기간 첫날부터 쌓인 값입니다. 마지막 날 높이가 기간 합계(켜진 지면 기준 ${fmt(sum(M.vis.map(i => totals[i])), u)})입니다.`, share:'그날 합계 중 각 지면이 차지한 비중입니다.'};
   $('#modeNote').textContent = notes[st.mode] + (u.suf === '%' ? ' 비율 지표는 더하면 의미가 달라지니 참고용으로 보세요.' : '');
   document.querySelectorAll('#modeSeg button').forEach(bt => bt.setAttribute('aria-pressed', bt.dataset.m === st.mode));
 
-  $('#tbl').innerHTML = `<thead><tr><th>날짜</th>${M.series.map((s, i) => `<th><i class="sw" style="background:${col(i, s)}"></i>${esc(s.name)}</th>`).join('')}<th>합계</th></tr></thead><tbody>` +
-    d.map((dt, j) => `<tr><td>${dt.y}.${dt.mo}.${dt.d} (${DOW[dt.dow]})</td>${M.series.map(s => `<td class="num">${esc(fmt(s.v[j], u))}</td>`).join('')}<td class="num"><b>${esc(fmt(sum(M.series.map(s => s.v[j])), u))}</b></td></tr>`).join('') +
-    `</tbody><tfoot><tr><td>합계</td>${totals.map(t => `<td class="num">${esc(fmt(t, u))}</td>`).join('')}<td class="num">${esc(fmt(T, u))}</td></tr><tr><td>비중</td>${totals.map(t => `<td class="num">${T ? pct(t / T * 100) : '–'}</td>`).join('')}<td class="num">100%</td></tr></tfoot>`;
+  const dayT = d.map((_, j) => sum(M.series.map(s => s.v[j])));
+  const sh = (v, t) => t ? pct(v / t * 100) : '–';
+  $('#tbl').innerHTML = `<thead><tr><th rowspan="2">날짜</th>${M.series.map((s, i) => `<th colspan="2" class="g"><button type="button" class="hb" data-s="${i}" aria-pressed="${!st.hidden.has(s.name)}"><i class="sw" style="background:${col(i, s)}"></i>${esc(s.name)}</button></th>`).join('')}<th rowspan="2" class="g">합계</th></tr>` +
+    `<tr>${M.series.map(() => `<th class="g">${esc(M.name)}</th><th class="sh">비중</th>`).join('')}</tr></thead><tbody>` +
+    d.map((dt, j) => `<tr><td>${dt.y}.${dt.mo}.${dt.d} (${DOW[dt.dow]})</td>${M.series.map(s => `<td class="num g">${esc(fmt(s.v[j], u))}</td><td class="num sh">${sh(s.v[j], dayT[j])}</td>`).join('')}<td class="num g"><b>${esc(fmt(dayT[j], u))}</b></td></tr>`).join('') +
+    `</tbody><tfoot><tr><td>합계</td>${totals.map(t => `<td class="num g">${esc(fmt(t, u))}</td><td class="num sh">${sh(t, T)}</td>`).join('')}<td class="num g">${esc(fmt(T, u))}</td></tr></tfoot>`;
   drawLine(); drawStack();
 }
 
@@ -388,7 +381,7 @@ async function readFile(f){
 }
 $('#file').addEventListener('change', e => { const f = e.target.files[0]; if (f) readFile(f); e.target.value = ''; });
 $('#reset').addEventListener('click', () => load(SAMPLE, SAMPLE_NAME));
-$('#kpis').addEventListener('click', e => {
+$('#tbl').addEventListener('click', e => {
   const bt = e.target.closest('button[data-s]'); if (!bt) return;
   const nm = cur().series[+bt.dataset.s].name;
   if (st.hidden.has(nm)) st.hidden.delete(nm);
