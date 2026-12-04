@@ -1,0 +1,410 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>지면별 비용 차트</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;700&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: a media buyer's weekly check of where the budget went
+   IDEA the network-segment chart in an ad console, made legible: one view per question
+   PICTURE daily line per network, then a stacked/cumulative band you can switch
+   COLOUR white or #191919 ground, near-black ink, validated 8-slot categorical series
+   TYPE IBM Plex Sans KR for text, Space Grotesk for figures
+   LAYOUT title + upload on one row, network chips, two full-width charts, daily table */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#191919);--ink:light-dark(#141414,#efefef);--mut:light-dark(#5c5f66,#a3a3a3);--rule:light-dark(#e4e5e8,#333333);--panel:light-dark(#f5f6f8,#222222);--oth:light-dark(#9aa0a6,#6b6b6b);
+--s1:light-dark(#257de0,#338ced);--s2:light-dark(#f47230,#e76624);--s3:light-dark(#00b894,#00a888);--s4:light-dark(#f2a600,#d28e05);--s5:light-dark(#ee7fac,#e24d8b);--s6:light-dark(#008a17,#0aac23);--s7:light-dark(#6a4ce2,#9887ef);--s8:light-dark(#ec4647,#eb6263)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans KR",system-ui,-apple-system,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;overflow-x:clip;word-break:keep-all}
+.band{padding-block:clamp(20px,3vw,40px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1240px;margin:0 auto}
+.num{font-family:"Space Grotesk","IBM Plex Sans KR",sans-serif;font-variant-numeric:tabular-nums}
+.top{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:16px 32px;align-items:end}
+h1{font-size:clamp(26px,3.4vw,42px);line-height:1.12;letter-spacing:-.02em;margin:0 0 10px;font-weight:700}
+.sub{margin:0;font-size:16px;max-width:62ch}
+.meta{font-size:14px;color:var(--mut);margin:6px 0 0}
+.drop{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;border:1.5px dashed var(--mut);border-radius:12px;padding:14px 22px;cursor:pointer;min-width:250px;text-align:center;background:var(--panel)}
+.drop:hover,.drop:focus-within{border-color:var(--s1);border-style:solid}
+.drop b{font-size:15px}
+.drop span{font-size:13px;color:var(--mut)}
+.drop input{position:absolute;width:1px;height:1px;opacity:0}
+.linkbtn{background:none;border:0;color:var(--mut);text-decoration:underline;font:inherit;font-size:13px;cursor:pointer;padding:6px 0 0;justify-self:center}
+.side{display:grid}
+.err{background:light-dark(#fdecec,#3a1f1f);border:1px solid light-dark(#f3b4b4,#6b3434);border-radius:8px;padding:10px 14px;margin:16px 0 0;font-size:14px}
+.ctl{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin-top:20px;font-size:14px;color:var(--mut)}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;margin-top:18px}
+.kpi{display:flex;flex-direction:column;align-items:flex-start;text-align:left;border:1px solid var(--rule);border-radius:10px;padding:12px 14px;background:var(--bg);cursor:pointer;color:inherit;font:inherit;transition:opacity .15s}
+.kpi:hover{border-color:var(--mut)}
+.kpi:focus-visible{outline:2px solid var(--s1);outline-offset:2px}
+.kpi[aria-pressed=false]{opacity:.42}
+.kpi[aria-pressed=false] .sw{background:transparent!important;outline:1.5px solid var(--mut)}
+.kpi .nm{display:flex;gap:8px;align-items:center;font-size:14px;color:var(--mut);line-height:1.3}
+.sw{width:10px;height:10px;border-radius:3px;flex:none;display:inline-block}
+.kpi .v{font-size:26px;font-weight:700;line-height:1.2;margin-top:6px;white-space:nowrap}
+.kpi .d{font-size:13px;color:var(--mut);margin-top:2px}
+.kpi.total{background:var(--ink);color:var(--bg);border-color:var(--ink);cursor:default}
+.kpi.total .nm,.kpi.total .d{color:inherit;opacity:.78}
+.sharebar{display:flex;height:10px;gap:2px;margin-top:14px}
+.sharebar i{display:block;height:100%;border-radius:3px}
+.panel{border-top:1px solid var(--rule);padding-top:18px;margin-top:30px}
+.ph{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px 16px}
+h2{font-size:20px;margin:0;letter-spacing:-.01em}
+.note{font-size:14px;color:var(--mut);margin:4px 0 10px}
+.seg{display:inline-flex;border:1px solid var(--rule);border-radius:9px;padding:2px;gap:2px;flex-wrap:wrap}
+.seg button{border:0;background:none;color:var(--mut);font:inherit;font-size:14px;padding:6px 12px;border-radius:7px;cursor:pointer;min-height:36px}
+.seg button:hover{color:var(--ink)}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.fig{position:relative;height:clamp(280px,36vw,400px);touch-action:pan-y}
+.fig>svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+svg text{font-size:13px;fill:var(--mut);paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round}
+svg text.lb{fill:var(--ink);font-weight:500}
+.tip{position:absolute;top:8px;pointer-events:none;background:var(--bg);border:1px solid var(--rule);border-radius:8px;padding:8px 10px;font-size:13px;box-shadow:0 2px 10px rgb(0 0 0/.14);min-width:190px;z-index:2}
+.tip .t{font-weight:700;margin-bottom:4px}
+.tip .r{display:grid;grid-template-columns:10px minmax(0,1fr) auto;gap:8px;align-items:center;line-height:1.7}
+.tip .r b{font-weight:500;text-align:right;white-space:nowrap}
+.tip .sum{border-top:1px solid var(--rule);margin-top:4px;padding-top:4px}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:14px;margin-top:8px}
+th,td{padding:8px 10px;text-align:right;border-bottom:1px solid var(--rule);white-space:nowrap}
+th:first-child,td:first-child{text-align:left}
+thead th{font-weight:500;color:var(--mut);font-size:13px}
+thead th .sw{margin-right:6px;vertical-align:-1px}
+tfoot td{font-weight:700}
+tfoot tr:last-child td{font-weight:400;color:var(--mut);border-bottom:0}
+.dz{position:fixed;inset:0;display:grid;place-items:center;background:color-mix(in srgb,var(--bg) 85%,transparent);border:3px dashed var(--s1);font-size:22px;font-weight:700;z-index:9}
+.foot{font-size:13px;color:var(--mut);margin-top:14px}
+@media(max-width:700px){.top{grid-template-columns:1fr}.drop{min-width:0;flex-direction:row;gap:10px;padding:12px}.kpi .v{font-size:22px}}
+@media(max-width:600px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.kpi.total{grid-column:1/-1}.kpi .v{font-size:20px}table{font-size:13px}th,td{padding:6px 5px}}
+@media(prefers-reduced-motion:reduce){.kpi{transition:none}}
+</style>
+</head>
+<body>
+<main class="band"><div class="wrap">
+  <header class="top">
+    <div>
+      <h1 id="title">지면별 비용 시계열</h1>
+      <p class="sub" id="sub"></p>
+      <p class="meta" id="meta"></p>
+    </div>
+    <div class="side">
+      <label class="drop" for="file"><b>CSV 파일 올리기</b><span>클릭하거나 화면에 끌어다 놓기</span><input type="file" id="file" accept=".csv,.tsv,.txt,text/csv"></label>
+      <button class="linkbtn" id="reset" type="button" hidden>기본 데이터로 되돌리기</button>
+    </div>
+  </header>
+  <p class="err" id="err" role="alert" hidden></p>
+
+  <div class="ctl" id="metricRow" hidden><span>지표</span><div class="seg" id="metricSeg"></div></div>
+  <div class="kpis" id="kpis"></div>
+  <div class="sharebar" id="share" aria-hidden="true"></div>
+
+  <section class="panel">
+    <div class="ph"><h2>지면별 일별 시계열</h2></div>
+    <p class="note">칩을 눌러 지면을 켜고 끌 수 있습니다. 차트 위에 마우스를 올리면 그날 값이 보입니다.</p>
+    <div class="fig" id="f1"><svg></svg><div class="tip" hidden></div></div>
+  </section>
+
+  <section class="panel">
+    <div class="ph"><h2>누적 시계열</h2>
+      <div class="seg" id="modeSeg">
+        <button type="button" data-m="stack" aria-pressed="true">일별 스택</button>
+        <button type="button" data-m="cum" aria-pressed="false">기간 누계</button>
+        <button type="button" data-m="share" aria-pressed="false">비중 100%</button>
+      </div>
+    </div>
+    <p class="note" id="modeNote"></p>
+    <div class="fig" id="f2"><svg></svg><div class="tip" hidden></div></div>
+  </section>
+
+  <section class="panel">
+    <div class="ph"><h2>일별 데이터</h2></div>
+    <div class="scroll"><table id="tbl"></table></div>
+    <p class="foot">Google Ads에서 받은 CSV(쉼표·탭 구분, UTF-8·UTF-16·EUC-KR)를 읽습니다. 열 이름이 「비용(Google 검색)」처럼 「지표(지면)」 형식이거나, 날짜·지면·지표가 각각 한 열인 세로형 보고서 모두 됩니다. 파일은 브라우저 안에서만 처리됩니다.</p>
+  </section>
+</div></main>
+<div class="dz" id="dz" hidden>여기에 CSV를 놓으세요</div>
+
+<script>
+{
+const SAMPLE = `날짜,비용(Google 디스플레이 네트워크),비용(Google 검색),비용(YouTube),비용(검색 파트너)
+2026년 11월 27일 (금),"JP¥6,340",JP¥933,JP¥52,JP¥18
+2026년 11월 28일 (토),"JP¥2,990","JP¥1,327",JP¥118,JP¥34
+2026년 11월 29일 (일),"JP¥2,053",JP¥987,JP¥136,JP¥0
+2026년 11월 30일 (월),"JP¥5,650","JP¥2,301",JP¥332,JP¥10
+2026년 12월 1일 (화),"JP¥4,814","JP¥1,299",JP¥596,JP¥0
+2026년 12월 2일 (수),"JP¥5,704",JP¥150,JP¥864,JP¥0
+2026년 12월 3일 (목),"JP¥5,297",JP¥43,"JP¥1,155",JP¥8`;
+const SAMPLE_NAME = '기본 데이터: 광고그룹 지면별 비용 CSV';
+const $ = s => document.querySelector(s);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const DOW = '일월화수목금토';
+const st = {data:null, metric:0, hidden:new Set(), mode:'stack', file:SAMPLE_NAME};
+
+/* ---------- parsing ---------- */
+function parseCSV(text){
+  text = text.replace(/^﻿/, '');
+  const head = text.slice(0, 4000);
+  const delim = head.includes('\t') ? '\t' : ((head.match(/;/g)||[]).length > (head.match(/,/g)||[]).length ? ';' : ',');
+  const rows = []; let row = [], cell = '', q = false;
+  for (let i = 0; i < text.length; i++){
+    const c = text[i];
+    if (q){ if (c === '"'){ if (text[i+1] === '"'){ cell += '"'; i++; } else q = false; } else cell += c; }
+    else if (c === '"') q = true;
+    else if (c === delim){ row.push(cell); cell = ''; }
+    else if (c === '\n' || c === '\r'){ if (c === '\r' && text[i+1] === '\n') i++; row.push(cell); rows.push(row); row = []; cell = ''; }
+    else cell += c;
+  }
+  if (cell || row.length){ row.push(cell); rows.push(row); }
+  return rows.map(r => r.map(s => s.trim())).filter(r => r.some(s => s));
+}
+function parseDate(s){
+  if (!s) return null;
+  let m = s.match(/(\d{4})\s*년\s*(\d{1,2})\s*월\s*(\d{1,2})\s*일/) || s.match(/^(\d{4})[-./]\s*(\d{1,2})[-./]\s*(\d{1,2})/), y, mo, d;
+  if (m){ y = +m[1]; mo = +m[2]; d = +m[3]; }
+  else if (/[A-Za-z]{3}/.test(s) && /\d{4}/.test(s)){ const t = new Date(s.replace(/^[A-Za-z]+,\s*/, '')); if (isNaN(t)) return null; y = t.getFullYear(); mo = t.getMonth()+1; d = t.getDate(); }
+  else { m = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/); if (!m) return null; y = +m[3]; mo = +m[1]; d = +m[2]; }
+  if (mo < 1 || mo > 12 || d < 1 || d > 31) return null;
+  return {key:y*10000+mo*100+d, y, mo, d, dow:new Date(y, mo-1, d).getDay()};
+}
+function parseNum(s){
+  if (!s || /^[\s\-–—]+$/.test(s)) return {v:0, pre:'', suf:'', blank:true};
+  const m = s.match(/^([^\d\-.]*?)\s*(-?[\d,]*\.?\d+)\s*([^\d]*)$/);
+  return m ? {v:parseFloat(m[2].replace(/,/g, '')), pre:m[1].trim(), suf:m[3].trim()} : null;
+}
+function build(rows){
+  let start = -1, dc = -1;
+  for (let i = 0; i < rows.length && start < 0; i++) if (rows[i].length > 1) for (let j = 0; j < rows[i].length; j++) if (parseDate(rows[i][j]) && (rows[i][j].match(/\d{4}/g) || []).length === 1){ start = i; dc = j; break; }
+  if (start < 0) throw new Error('날짜 열을 찾지 못했습니다. "2026년 11월 27일" 또는 "2026-11-27" 형식의 날짜 열이 있어야 합니다.');
+  const width = rows[start].length;
+  let hi = start - 1; while (hi >= 0 && rows[hi].length < width) hi--;
+  const head = hi >= 0 ? rows[hi] : rows[start].map((_, j) => '열 ' + (j+1));
+  const data = rows.slice(start).filter(r => parseDate(r[dc]));
+  const cols = head.map((_, j) => j).filter(j => j !== dc);
+  const isNum = j => { let n = 0, t = 0; for (const r of data){ const c = r[j] || ''; if (!c) continue; t++; if (parseNum(c)) n++; } return t > 0 && n / t >= .8; };
+  const numCols = cols.filter(isNum);
+  const segCol = cols.filter(j => !isNum(j)).find(j => new Set(data.map(r => r[j]).filter(Boolean)).size > 1);
+  if (!numCols.length) throw new Error('숫자 열을 찾지 못했습니다. 비용·전환수 같은 값 열이 필요합니다.');
+  const metrics = [], dates = new Map();
+  const getM = name => { let m = metrics.find(x => x.name === name); if (!m){ m = {name, unit:null, series:[], vals:new Map()}; metrics.push(m); } return m; };
+  const add = (m, s, dt, p) => {
+    if (!m.series.includes(s)) m.series.push(s);
+    dates.set(dt.key, dt);
+    const k = dt.key + '|' + s; m.vals.set(k, (m.vals.get(k) || 0) + p.v);
+    if (!p.blank && !m.unit && (p.pre || p.suf)) m.unit = {pre:p.pre, suf:p.suf};
+  };
+  for (const r of data){
+    const dt = parseDate(r[dc]);
+    for (const j of numCols){
+      const p = parseNum(r[j] || ''); if (!p) continue;
+      const h = head[j] || ('열 ' + (j+1));
+      if (segCol !== undefined) add(getM(h), r[segCol] || '(없음)', dt, p);
+      else { const mm = h.match(/^(.*?)\s*\((.+)\)\s*$/); add(getM(mm ? (mm[1] || '값') : '값'), mm ? mm[2] : h, dt, p); }
+    }
+  }
+  const ds = [...dates.values()].sort((a, b) => a.key - b.key);
+  return {dates:ds, metrics:metrics.map(m => {
+    let series = m.series.map(s => ({name:s, v:ds.map(d => m.vals.get(d.key + '|' + s) || 0)}));
+    if (series.length > 8){
+      series.sort((a, b) => sum(b.v) - sum(a.v));
+      const rest = series.slice(7);
+      series = series.slice(0, 7).concat({name:'기타', v:ds.map((_, i) => rest.reduce((a, s) => a + s.v[i], 0))});
+    }
+    return {name:m.name, unit:m.unit || {pre:'', suf:''}, series};
+  })};
+}
+
+/* ---------- helpers ---------- */
+const sum = a => a.reduce((x, y) => x + y, 0);
+const col = (i, s) => s.name === '기타' ? 'var(--oth)' : `var(--s${i+1})`;
+const fmt = (v, u) => (v < 0 ? '−' : '') + u.pre + (Number.isInteger(v) || Math.abs(v) >= 100 ? Math.round(Math.abs(v)).toLocaleString('ko-KR') : Math.abs(v).toLocaleString('ko-KR', {maximumFractionDigits:2})) + u.suf;
+const fmtAxis = (v, u, max) => max >= 1e5 ? u.pre + new Intl.NumberFormat('ko-KR', {notation:'compact', maximumFractionDigits:1}).format(v) + u.suf : fmt(v, u);
+const short = n => { const s = n.replace(/^Google\s+/, '').replace(/\s*네트워크$/, ''); return s.length > 11 ? s.slice(0, 10) + '…' : s; };
+const josa = (w, a, b) => { const c = w.charCodeAt(w.length - 1); return c >= 0xAC00 && c <= 0xD7A3 && (c - 0xAC00) % 28 ? a : b; };
+const dl = d => `${d.mo}/${d.d} ${DOW[d.dow]}`;
+const pct = v => (v >= 10 ? Math.round(v) : v.toFixed(1)) + '%';
+function ticks(max){
+  if (!(max > 0)) return [0, 1];
+  const raw = max / 4, p = 10 ** Math.floor(Math.log10(raw)), f = raw / p;
+  const step = (f <= 1 ? 1 : f <= 2 ? 2 : f <= 2.5 ? 2.5 : f <= 5 ? 5 : 10) * p, t = [];
+  for (let v = 0; v < max + step * .999; v += step) t.push(+v.toFixed(10));
+  return t;
+}
+function trend(v){
+  const n = v.length, k = Math.max(1, Math.floor(n / 2));
+  if (n < 2) return null;
+  const a = sum(v.slice(0, k)) / k, b = sum(v.slice(-k)) / k;
+  return {k, a, b, r:a > 0 ? b / a : null};
+}
+const trendTxt = t => !t || t.r === null ? '' : t.r >= 2 ? `×${t.r.toFixed(1)}` : (t.r >= 1 ? '+' : '−') + Math.round(Math.abs(t.r - 1) * 100) + '%';
+const cur = () => { const m = st.data.metrics[st.metric]; return {...m, dates:st.data.dates, vis:m.series.map((s, i) => i).filter(i => !st.hidden.has(m.series[i].name))}; };
+
+/* ---------- page render ---------- */
+function render(){
+  const M = cur(), d = M.dates, n = d.length, u = M.unit;
+  const totals = M.series.map(s => sum(s.v)), T = sum(totals);
+  const top = totals.indexOf(Math.max(...totals)), topShare = T ? totals[top] / T * 100 : 0;
+  const nm = M.series[top].name;
+  $('#title').textContent = T ? `${nm}${josa(nm, '이', '가')} ${M.name}의 ${pct(topShare)} 차지` : `${M.name} 지면별 시계열`;
+  const tr = M.series.map((s, i) => ({s, t:trend(s.v), sh:T ? totals[i] / T : 0})).filter(x => x.t && x.t.r !== null && x.sh >= .03);
+  const up = tr.filter(x => x.t.r > 1.05).sort((a, b) => b.t.r - a.t.r)[0], dn = tr.filter(x => x.t.r < .95).sort((a, b) => a.t.r - b.t.r)[0];
+  const k = tr[0] ? tr[0].t.k : 0, parts = [];
+  if (up) parts.push(`${up.s.name}${josa(up.s.name, '은', '는')} ${up.t.r >= 2 ? up.t.r.toFixed(1) + '배로 늘었고' : Math.round((up.t.r - 1) * 100) + '% 늘었고'}`);
+  if (dn) parts.push(`${dn.s.name}${josa(dn.s.name, '은', '는')} ${Math.round((1 - dn.t.r) * 100)}% 줄었습니다`);
+  $('#sub').textContent = parts.length ? `첫 ${k}일과 최근 ${k}일의 하루 평균 ${M.name}${josa(M.name, "을", "를")} 비교하면 ${parts.join(', ').replace(/늘었고$/, '늘었습니다')}.` : '';
+  const a = d[0], b = d[n - 1];
+  $('#meta').textContent = `${st.file}  |  ${a.y}.${a.mo}.${a.d} – ${b.y !== a.y ? b.y + '.' : ''}${b.mo}.${b.d}, ${n}일, 지면 ${M.series.length}개`;
+  $('#reset').hidden = st.file === SAMPLE_NAME;
+
+  const ms = st.data.metrics;
+  $('#metricRow').hidden = ms.length < 2;
+  $('#metricSeg').innerHTML = ms.map((m, i) => `<button type="button" data-i="${i}" aria-pressed="${i === st.metric}">${esc(m.name)}</button>`).join('');
+
+  $('#kpis').innerHTML = `<div class="kpi total"><span class="nm">${esc(M.name)} 합계</span><span class="v num">${esc(fmt(T, u))}</span><span class="d">하루 평균 ${esc(fmt(T / n, u))}</span></div>` +
+    M.series.map((s, i) => { const t = trend(s.v);
+      return `<button type="button" class="kpi" data-s="${i}" aria-pressed="${!st.hidden.has(s.name)}"><span class="nm"><i class="sw" style="background:${col(i, s)}"></i>${esc(s.name)}</span><span class="v num">${esc(fmt(totals[i], u))}</span><span class="d">비중 ${T ? pct(totals[i] / T * 100) : '–'}${t && t.r !== null ? `, 첫 ${t.k}일 대비 ${trendTxt(t)}` : ''}</span></button>`; }).join('');
+  $('#share').innerHTML = T ? M.series.map((s, i) => totals[i] > 0 ? `<i style="flex:${totals[i]};background:${col(i, s)}" title="${esc(s.name)}"></i>` : '').join('') : '';
+
+  const notes = {stack:'날마다 지면별 값을 쌓은 높이가 그날의 합계입니다.', cum:`기간 첫날부터 쌓인 값입니다. 마지막 날 높이가 기간 합계(켜진 지면 기준 ${fmt(sum(M.vis.map(i => totals[i])), u)})입니다.`, share:'그날 합계 중 각 지면이 차지한 비중입니다.'};
+  $('#modeNote').textContent = notes[st.mode] + (u.suf === '%' ? ' 비율 지표는 더하면 의미가 달라지니 참고용으로 보세요.' : '');
+  document.querySelectorAll('#modeSeg button').forEach(bt => bt.setAttribute('aria-pressed', bt.dataset.m === st.mode));
+
+  $('#tbl').innerHTML = `<thead><tr><th>날짜</th>${M.series.map((s, i) => `<th><i class="sw" style="background:${col(i, s)}"></i>${esc(s.name)}</th>`).join('')}<th>합계</th></tr></thead><tbody>` +
+    d.map((dt, j) => `<tr><td>${dt.y}.${dt.mo}.${dt.d} (${DOW[dt.dow]})</td>${M.series.map(s => `<td class="num">${esc(fmt(s.v[j], u))}</td>`).join('')}<td class="num"><b>${esc(fmt(sum(M.series.map(s => s.v[j])), u))}</b></td></tr>`).join('') +
+    `</tbody><tfoot><tr><td>합계</td>${totals.map(t => `<td class="num">${esc(fmt(t, u))}</td>`).join('')}<td class="num">${esc(fmt(T, u))}</td></tr><tr><td>비중</td>${totals.map(t => `<td class="num">${T ? pct(t / T * 100) : '–'}</td>`).join('')}<td class="num">100%</td></tr></tfoot>`;
+  drawLine(); drawStack();
+}
+
+/* ---------- charts ---------- */
+function axes(W, H, dates, yMax, u, right){
+  const n = dates.length, tk = ticks(yMax), top = tk[tk.length - 1];
+  const lab = v => fmtAxis(v, u, top);
+  const m = {l:Math.max(...tk.map(t => lab(t).length)) * 7.4 + 14, r:right, t:14, b:32};
+  const pw = W - m.l - m.r, ph = H - m.t - m.b;
+  const x = i => n < 2 ? m.l + pw / 2 : m.l + i * pw / (n - 1);
+  const y = v => m.t + ph - (v / top) * ph;
+  let s = tk.map(t => `<line x1="${m.l}" x2="${W - m.r}" y1="${y(t)}" y2="${y(t)}" stroke="${t ? 'var(--rule)' : 'var(--mut)'}" stroke-width="1"/><text x="${m.l - 8}" y="${y(t) + 4}" text-anchor="end">${esc(lab(t))}</text>`).join('');
+  const step = Math.max(1, Math.ceil(n / Math.max(1, Math.floor(pw / 66))));
+  dates.forEach((d, i) => { if (i % step === 0) s += `<text x="${x(i)}" y="${H - 9}" text-anchor="${x(i) + 34 > W ? 'end' : 'middle'}">${dl(d)}</text>`; });
+  s += `<g class="hov"></g><rect class="hit" x="${m.l - 12}" y="0" width="${pw + 24}" height="${H}" fill="transparent"/>`;
+  return {m, x, y, s, pw, n};
+}
+function placeLabels(items, lo, hi){
+  items.sort((a, b) => a.y - b.y);
+  for (let i = 1; i < items.length; i++) items[i].y = Math.max(items[i].y, items[i - 1].y + 17);
+  for (let i = items.length - 1; i >= 0; i--){ const lim = i === items.length - 1 ? hi : items[i + 1].y - 17; items[i].y = Math.min(items[i].y, lim); }
+  items.forEach(it => it.y = Math.max(it.y, lo));
+  return items;
+}
+function tipRows(M, i, vals, total, unitFn){
+  return `<div class="t">${esc(M.dates[i].y + '.' + M.dates[i].mo + '.' + M.dates[i].d + ' (' + DOW[M.dates[i].dow] + ')')}</div>` +
+    M.vis.slice().reverse().map(k => `<div class="r"><i class="sw" style="background:${col(k, M.series[k])}"></i><span>${esc(M.series[k].name)}</span><b class="num">${esc(unitFn(vals(k)))}</b></div>`).join('') +
+    (total !== null ? `<div class="r sum"><i></i><span>합계</span><b class="num">${esc(unitFn(total))}</b></div>` : '');
+}
+function drawLine(){
+  const fig = $('#f1'), W = fig.clientWidth, H = fig.clientHeight; if (!W || !st.data) return;
+  const M = cur(), u = M.unit, n = M.dates.length, wide = W >= 560;
+  const max = Math.max(0, ...M.vis.flatMap(i => M.series[i].v));
+  const g = axes(W, H, M.dates, max, u, wide ? 112 : 18);
+  let s = g.s.replace('<g class="hov">', M.vis.map(i => {
+    const v = M.series[i].v, c = col(i, M.series[i]);
+    return `<path d="${v.map((y, j) => (j ? 'L' : 'M') + g.x(j).toFixed(1) + ',' + g.y(y).toFixed(1)).join('')}" fill="none" stroke="${c}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>` +
+      (n <= 45 ? v.map((y, j) => `<circle cx="${g.x(j)}" cy="${g.y(y)}" r="3.5" fill="${c}" stroke="var(--bg)" stroke-width="2"/>`).join('') : '');
+  }).join('') + '<g class="hov">');
+  if (wide){
+    const items = placeLabels(M.vis.map(i => ({i, y:g.y(M.series[i].v[n - 1])})), g.m.t, H - g.m.b);
+    s += items.map(it => `<line x1="${W - g.m.r + 8}" x2="${W - g.m.r + 18}" y1="${it.y}" y2="${it.y}" stroke="${col(it.i, M.series[it.i])}" stroke-width="3" stroke-linecap="round"/><text class="lb" x="${W - g.m.r + 24}" y="${it.y + 4.5}">${esc(short(M.series[it.i].name))}</text>`).join('');
+  }
+  fig.querySelector('svg').innerHTML = s;
+  fig._g = {...g, H, marks:i => `<line x1="${g.x(i)}" x2="${g.x(i)}" y1="${g.m.t}" y2="${H - g.m.b}" stroke="var(--mut)" stroke-dasharray="3 3"/>` + M.vis.map(k => `<circle cx="${g.x(i)}" cy="${g.y(M.series[k].v[i])}" r="5.5" fill="${col(k, M.series[k])}" stroke="var(--bg)" stroke-width="2"/>`).join(''),
+    tip:i => tipRows(M, i, k => M.series[k].v[i], M.vis.length > 1 ? sum(M.vis.map(k => M.series[k].v[i])) : null, v => fmt(v, u))};
+}
+function drawStack(){
+  const fig = $('#f2'), W = fig.clientWidth, H = fig.clientHeight; if (!W || !st.data) return;
+  const M = cur(), n = M.dates.length, mode = st.mode, wide = W >= 560;
+  const raw = M.vis.map(i => M.series[i].v);
+  const day = M.dates.map((_, j) => sum(raw.map(v => v[j])));
+  const ser = raw.map(v => mode === 'cum' ? v.map((_, j) => sum(v.slice(0, j + 1))) : mode === 'share' ? v.map((x, j) => day[j] ? x / day[j] * 100 : 0) : v);
+  const tops = []; ser.forEach((v, k) => tops.push(v.map((x, j) => x + (k ? tops[k - 1][j] : 0))));
+  const u = mode === 'share' ? {pre:'', suf:'%'} : M.unit;
+  const max = mode === 'share' ? 100 : Math.max(0, ...(tops.length ? tops[tops.length - 1] : [0]));
+  const g = axes(W, H, M.dates, max, u, wide ? 112 : 18);
+  const base = j => g.y(0);
+  let areas = ser.map((v, k) => {
+    const i = M.vis[k], up = tops[k].map((y, j) => g.x(j).toFixed(1) + ',' + g.y(y).toFixed(1));
+    const lo = M.dates.map((_, j) => g.x(j).toFixed(1) + ',' + (k ? g.y(tops[k - 1][j]) : base(j)).toFixed(1)).reverse();
+    const pts = n < 2 ? [] : up.concat(lo);
+    return n < 2 ? `<rect x="${g.x(0) - 20}" y="${g.y(tops[k][0])}" width="40" height="${(k ? g.y(tops[k - 1][0]) : g.y(0)) - g.y(tops[k][0])}" fill="${col(i, M.series[i])}" stroke="var(--bg)" stroke-width="2"/>`
+      : `<polygon points="${pts.join(' ')}" fill="${col(i, M.series[i])}" stroke="var(--bg)" stroke-width="2" stroke-linejoin="round"/>`;
+  }).join('');
+  let s = g.s.replace('<g class="hov">', areas + '<g class="hov">');
+  if (wide && ser.length){
+    const items = placeLabels(ser.map((v, k) => ({i:M.vis[k], y:(g.y(tops[k][n - 1]) + (k ? g.y(tops[k - 1][n - 1]) : g.y(0))) / 2})), g.m.t, H - g.m.b);
+    s += items.map(it => `<line x1="${W - g.m.r + 8}" x2="${W - g.m.r + 18}" y1="${it.y}" y2="${it.y}" stroke="${col(it.i, M.series[it.i])}" stroke-width="3" stroke-linecap="round"/><text class="lb" x="${W - g.m.r + 24}" y="${it.y + 4.5}">${esc(short(M.series[it.i].name))}</text>`).join('');
+  }
+  fig.querySelector('svg').innerHTML = s;
+  const f = mode === 'share' ? v => pct(v) : v => fmt(v, M.unit);
+  fig._g = {...g, H, marks:i => `<line x1="${g.x(i)}" x2="${g.x(i)}" y1="${g.m.t}" y2="${H - g.m.b}" stroke="var(--ink)" stroke-opacity=".6" stroke-dasharray="3 3"/>` + tops.map((t, k) => `<circle cx="${g.x(i)}" cy="${g.y(t[i])}" r="4.5" fill="${col(M.vis[k], M.series[M.vis[k]])}" stroke="var(--bg)" stroke-width="2"/>`).join(''),
+    tip:i => tipRows(M, i, k => ser[M.vis.indexOf(k)][i], mode === 'share' ? null : tops.length ? tops[tops.length - 1][i] : 0, f)};
+}
+function hover(fig, e){
+  const g = fig._g; if (!g) return;
+  const r = fig.getBoundingClientRect(), px = e.clientX - r.left;
+  const i = g.n < 2 ? 0 : Math.max(0, Math.min(g.n - 1, Math.round((px - g.m.l) / (g.pw / (g.n - 1)))));
+  fig.querySelector('.hov').innerHTML = g.marks(i);
+  const tip = fig.querySelector('.tip'); tip.innerHTML = g.tip(i); tip.hidden = false;
+  const w = tip.offsetWidth, x = g.x(i);
+  tip.style.left = Math.max(0, x + 16 + w > fig.clientWidth ? x - 16 - w : x + 16) + 'px';
+}
+['#f1', '#f2'].forEach(id => {
+  const fig = $(id);
+  fig.addEventListener('pointermove', e => hover(fig, e));
+  fig.addEventListener('pointerdown', e => hover(fig, e));
+  fig.addEventListener('pointerleave', () => { fig.querySelector('.tip').hidden = true; const h = fig.querySelector('.hov'); if (h) h.innerHTML = ''; });
+});
+const ro = new ResizeObserver(() => { drawLine(); drawStack(); });
+ro.observe($('#f1')); ro.observe($('#f2'));
+
+/* ---------- input ---------- */
+function load(text, name){
+  try {
+    const data = build(parseCSV(text));
+    st.data = data; st.metric = Math.max(0, data.metrics.findIndex(m => /비용|cost/i.test(m.name))); st.hidden.clear(); st.file = name;
+    $('#err').hidden = true; render();
+  } catch (e){ const er = $('#err'); er.textContent = `${name}: ${e.message}`; er.hidden = false; }
+}
+async function readFile(f){
+  const buf = await f.arrayBuffer(), b = new Uint8Array(buf);
+  let enc = 'utf-8';
+  if ((b[0] === 0xFF && b[1] === 0xFE) || (b[1] === 0 && b[3] === 0 && b[0] !== 0)) enc = 'utf-16le';
+  else if ((b[0] === 0xFE && b[1] === 0xFF) || (b[0] === 0 && b[2] === 0 && b[1] !== 0)) enc = 'utf-16be';
+  let text;
+  try { text = new TextDecoder(enc, {fatal:true}).decode(buf); } catch (e){ text = new TextDecoder('euc-kr').decode(buf); }
+  load(text, f.name);
+}
+$('#file').addEventListener('change', e => { const f = e.target.files[0]; if (f) readFile(f); e.target.value = ''; });
+$('#reset').addEventListener('click', () => load(SAMPLE, SAMPLE_NAME));
+$('#kpis').addEventListener('click', e => {
+  const bt = e.target.closest('button[data-s]'); if (!bt) return;
+  const nm = cur().series[+bt.dataset.s].name;
+  if (st.hidden.has(nm)) st.hidden.delete(nm);
+  else if (cur().vis.length > 1) st.hidden.add(nm);
+  render();
+});
+$('#metricSeg').addEventListener('click', e => { const bt = e.target.closest('button'); if (!bt) return; st.metric = +bt.dataset.i; st.hidden.clear(); render(); });
+$('#modeSeg').addEventListener('click', e => { const bt = e.target.closest('button'); if (!bt) return; st.mode = bt.dataset.m; render(); });
+let dragN = 0;
+addEventListener('dragenter', e => { if (e.dataTransfer && [...e.dataTransfer.types].includes('Files')){ dragN++; $('#dz').hidden = false; } });
+addEventListener('dragleave', () => { dragN = Math.max(0, dragN - 1); if (!dragN) $('#dz').hidden = true; });
+addEventListener('dragover', e => e.preventDefault());
+addEventListener('drop', e => { e.preventDefault(); dragN = 0; $('#dz').hidden = true; const f = e.dataTransfer.files[0]; if (f) readFile(f); });
+
+load(SAMPLE, SAMPLE_NAME);
+}
+</script>
+</body>
+</html>
