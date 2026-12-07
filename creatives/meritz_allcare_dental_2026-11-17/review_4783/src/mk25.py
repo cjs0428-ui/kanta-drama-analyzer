@@ -3,12 +3,12 @@ from PIL import Image, ImageDraw, ImageFont
 W, H = 1080, 1920
 D = '/tmp/claude-0/s/942863869570/scratchpad/v25/'
 SRC = D + '../w/v24.mp4'
-OUT = D + 'v25_noaudio.mp4'
+OUT = D + 'v25.mp4'
 PREVIEW = len(sys.argv) > 1
 
 # ---------- S#1 subtitle (frames 22-82) ----------
 F = ImageFont.truetype('/root/.fonts/Pretendard-ExtraBold.otf', 58)
-parts = [('저 치과비에 ', (251, 251, 251)), ('깜짝 놀랐어요', (247, 208, 71)), ('!', (251, 251, 251))]
+parts = [('저 영수증 보고 ', (251, 251, 251)), ('기절할 뻔했어요', (247, 208, 71)), ('!', (251, 251, 251))]
 tw = sum(F.getlength(t) for t, _ in parts)
 PAD = 30
 bw = int(round(tw + 2 * PAD)); bw = max(bw, 614)
@@ -61,11 +61,11 @@ def warpD(t):
     Wq[:, 2] *= 4
     return cv2.warpAffine(D_clean, Wq, (W, H), flags=cv2.INTER_LINEAR | cv2.WARP_INVERSE_MAP, borderMode=cv2.BORDER_REFLECT)
 
-NEWsrc = cv2.cvtColor(cv2.imread(D + 'gen/d649c12e-bab4-48e4-9e56-380b86f17c70.png'), cv2.COLOR_BGR2RGB)
+NEWsrc = cv2.cvtColor(cv2.imread(D + 'gen/s12_cute.png'), cv2.COLOR_BGR2RGB)
 NEWbase = cv2.resize(NEWsrc, (W, H), interpolation=cv2.INTER_LANCZOS4).astype(np.float32)
 def NEW(t):
-    s = 1.0 + 0.09 * (t - 782) / (841 - 782)
-    cx, cy = 500, 1000
+    s = 1.0 + 0.07 * (t - 782) / (841 - 782)
+    cx, cy = 540, 1150
     Mz = np.float32([[s, 0, cx - s * cx], [0, s, cy - s * cy]])
     return cv2.warpAffine(NEWbase, Mz, (W, H), flags=cv2.INTER_CUBIC, borderMode=cv2.BORDER_REFLECT)
 
@@ -88,6 +88,22 @@ g785 = S(785)[..., 1][gfill].mean(); g800 = F800[..., 1][gfill].mean()
 _fr = S(841); _Dz = warpD(841); _c, _w = ls(_fr, [_Dz, T842])
 TP = np.clip((_fr - _c * _Dz) / _w, 0, 255)
 print('TP', _c, _w)
+
+# ---- title matte from two backgrounds (desk@800 vs tooth@841) ----
+_reg = cv2.dilate(fill, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (61, 61))).astype(bool)
+_B800 = warpD(800)
+_f842 = S(842).astype(np.uint8)
+_B841 = cv2.inpaint(_f842, (_reg * 255).astype(np.uint8), 15, cv2.INPAINT_TELEA).astype(np.float32)
+_B841 = 0.125 * warpD(841) + 0.875 * _B841
+_f800 = S(800); _f841 = S(841)
+_num = np.abs(_f800 - _f841).sum(2); _den = np.maximum(np.abs(_B800 - _B841).sum(2), 40)
+TA = 1 - np.clip(_num / _den, 0, 1)
+TA[fill.astype(bool)] = 1
+TA[~_reg] = 0
+TA = cv2.GaussianBlur(TA.astype(np.float32), (0, 0), 0.8)
+TC = np.where(TA[..., None] > 0.05, (_f800 - (1 - TA[..., None]) * _B800) / np.maximum(TA[..., None], 0.05), 0)
+TC = np.clip(TC, 0, 255)
+TA3 = TA[..., None]
 def s12(t):
     fr = S(t); N = NEW(t)
     if t <= 787:
@@ -104,10 +120,10 @@ def s12(t):
     # title layer
     if t >= 786:
         if t >= 788:
-            a = 1.0; out = out + (c if t >= 838 else 1.0) * GL; out = out * (1 - coreA) + fr * coreA
+            a = 1.0; out = out * (1 - TA3) + TC * TA3
         else:
             a = float(np.clip((fr[..., 1][gfill].mean() - g785) / (g800 - g785), 0, 1))
-            out = out + a * GL; out = out * (1 - a * coreA) + F800 * (a * coreA)
+            out = out * (1 - a * TA3) + TC * (a * TA3)
     if 787 <= t <= 841:
         y0, y1, x0, x1 = BOXES['a'] if t <= 809 else BOXES['b']
         out[y0:y1, x0:x1] = fr[y0:y1, x0:x1]
@@ -123,8 +139,8 @@ if PREVIEW:
 
 dec = subprocess.Popen(['ffmpeg', '-v', 'error', '-i', SRC, '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-'], stdout=subprocess.PIPE)
 enc = subprocess.Popen(['ffmpeg', '-v', 'error', '-y', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-s', f'{W}x{H}', '-r', '30', '-i', '-',
-                        '-i', SRC, '-map', '0:v', '-map', '1:a', '-c:v', 'libx264', '-crf', '16', '-preset', 'medium', '-pix_fmt', 'yuv420p',
-                        '-c:a', 'copy', '-movflags', '+faststart', OUT], stdin=subprocess.PIPE)
+                        '-i', D + '../sep/patched.wav', '-map', '0:v', '-map', '1:a', '-c:v', 'libx264', '-crf', '16', '-preset', 'medium', '-pix_fmt', 'yuv420p',
+                        '-c:a', 'aac', '-b:a', '192k', '-movflags', '+faststart', OUT], stdin=subprocess.PIPE)
 n = 0
 while True:
     buf = dec.stdout.read(W * H * 3)
