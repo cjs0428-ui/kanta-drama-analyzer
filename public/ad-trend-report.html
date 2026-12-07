@@ -141,28 +141,31 @@ h2{font-size:20px;margin:0;letter-spacing:-.01em}
 <script>
 {
 /* ---------- sample: the pasted pivot; impression and click copied from the screenshot ---------- */
-const HEAD = ['source_','date_','Cost(Gross)','구매_앱','CPA(Purchase)_d1','signup(webd3+app)','CPA(signup)_app','합계: installs_app','합계: impression','합계: click','CPi','CPM','YouTube','Google 검색','GDN'];
+const HEAD = ['source_','date_','Cost(Gross)','구매_앱','CPA(Purchase)_d1','signup(webd3+app)','CPA(signup)_app','합계: installs_app','합계: impression','합계: click','CPi','CPM','YouTube','Google 검색','GDN','검색 파트너'];
 const RAW = [
-['2026-11-16',21,0,0,3,'7.00',4,5280,31,'5.25','3.98',596,423,498],
-['2026-11-17',28,0,0,2,'13.96',6,5668,62,'4.65','4.93',2403,607,862],
-['2026-11-18',32,0,0,5,'6.39',6,4349,127,'5.32','7.35',970,410,3039],
-['2026-11-19',32,0,0,9,'3.51',14,4501,152,'2.26','7.02',343,584,3453],
-['2026-11-20',31,0,0,4,'7.75',10,5518,144,'3.10','5.62',203,717,3385],
-['2026-11-21',31,0,0,6,'5.20',12,2454,106,'2.60','12.72',267,1073,2994],
-['2026-11-22',31,0,0,5,'6.25',11,3381,125,'2.84','9.24',180,1465,2691],
-['2026-11-23',32,0,0,5,'6.32',9,4173,139,'3.51','7.57',143,1053,3145],
-['2026-11-24',51,0,0,13,'3.91',20,5457,221,'2.54','9.32',44,1406,5566],
-['2026-11-25',56,0,0,10,'5.63',20,7143,223,'2.81','7.87',75,835,6851],
-['2026-11-26',47,0,0,4,'11.85',9,2415,133,'5.27','19.62',59,2784,3662],
-['2026-11-27',53,0,0,9,'5.89',17,5355,196,'3.12','9.90',52,933,6340],
-['2026-11-28',32,0,0,6,'5.38',7,2907,119,'4.61','11.10',118,1327,2990],
-['2026-11-29',23,0,0,6,'3.82',10,2038,89,'2.29','11.25',136,987,2053],
-['2026-11-30',60,1,60,10,'5.98',17,6172,212,'3.52','9.69',332,2301,5650],
-['2026-12-01',48,0,0,11,'4.39',22,5453,317,'2.20','8.86',596,1299,4814],
-['2026-12-02',48,0,0,10,'4.80',23,9411,527,'2.09','5.10',864,150,5704],
-['2026-12-03',47,0,0,16,'2.91',32,11197,545,'1.45','4.15',1155,43,5297]];
-const SAMPLE = [HEAD.join('\t')].concat(RAW.map((r, i) => [i ? '' : 'google', r[0], '$' + r[1], r[2], '$' + r[3], r[4], '$' + r[5], r[6], r[7], r[8], '$' + r[9], r[10], ...r.slice(11).map(v => '$' + v.toLocaleString('en-US'))].join('\t'))).join('\n');
-const SAMPLE_NAME = '기본 데이터: 붙여주신 google 피벗 표 (노출·클릭은 스크린샷 값, 합계 92,872·3,468 일치)';
+['2026-11-16',21,0,0,3,'7.00',4,5280,31,'5.25','3.98',596,423,498,0],
+['2026-11-17',28,0,0,2,'13.96',6,5668,62,'4.65','4.93',2403,607,862,0],
+['2026-11-18',32,0,0,5,'6.39',6,4349,127,'5.32','7.35',970,410,3039,11],
+['2026-11-19',32,0,0,9,'3.51',14,4501,152,'2.26','7.02',343,584,3453,0],
+['2026-11-20',31,0,0,4,'7.75',10,5518,144,'3.10','5.62',203,717,3385,0],
+['2026-11-21',31,0,0,6,'5.20',12,2454,106,'2.60','12.72',267,1073,2994,0],
+['2026-11-22',31,0,0,5,'6.25',11,3381,125,'2.84','9.24',180,1465,2691,0],
+['2026-11-23',32,0,0,5,'6.32',9,4173,139,'3.51','7.57',143,1053,3145,18],
+['2026-11-24',51,0,0,13,'3.91',20,5457,221,'2.54','9.32',44,1406,5566,18],
+['2026-11-25',56,0,0,10,'5.63',20,7143,223,'2.81','7.87',75,835,6851,31],
+['2026-11-26',47,0,0,4,'11.85',9,2415,133,'5.27','19.62',59,2784,3662,55],
+['2026-11-27',53,0,0,9,'5.89',17,5355,196,'3.12','9.90',52,933,6340,18],
+['2026-11-28',32,0,0,6,'5.38',7,2907,119,'4.61','11.10',118,1327,2990,34],
+['2026-11-29',23,0,0,6,'3.82',10,2038,89,'2.29','11.25',136,987,2053,0],
+['2026-11-30',60,1,60,10,'5.98',17,6172,212,'3.52','9.69',332,2301,5650,10],
+['2026-12-01',48,0,0,11,'4.39',22,5453,317,'2.20','8.86',596,1299,4814,0],
+['2026-12-02',48,0,0,10,'4.80',23,9411,527,'2.09','5.10',864,150,5704,0],
+['2026-12-03',47,0,0,16,'2.91',32,11250,545,'1.45','4.13',1155,43,5297,8],
+['2026-12-04',64,0,0,11,'5.82',29,12718,550,'2.21','5.04',1168,212,7582,0],
+['2026-12-05',64,0,0,14,'4.58',29,14509,457,'2.21','4.42',2523,507,5935,17],
+['2026-12-06',63,0,0,12,'5.23',35,12118,440,'1.79','5.18',1979,488,6421,8]];
+const SAMPLE = [HEAD.join('\t')].concat(RAW.map((r, i) => [i ? '' : 'google', r[0], '$' + r[1], r[2], '$' + r[3], r[4], '$' + r[5], r[6], r[7], r[8], r[9] === '' ? '' : '$' + r[9], r[10], ...r.slice(11).map(v => '$' + v.toLocaleString('en-US'))].join('\t'))).join('\n');
+const SAMPLE_NAME = '기본 데이터: google 피벗 + 지면 비용 CSV, 11/16~12/6 (12/4~12/6 인스톨은 비용÷CPi 역산: 29·29·35)';
 
 const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -228,12 +231,12 @@ function build(rows){
   const map = new Map(), kinds = {}, nets = [], unit = {};
   head.forEach((h, j) => { if (j === dc) return; const k = classify(h); if (!k || k === 'date') return; if (k === 'net') nets.push({name:h.replace(/^합계\s*[:：]\s*/, ''), j}); else if (kinds[k] === undefined) kinds[k] = j; });
   if (kinds.cost === undefined && nets.length < 2) throw new Error('비용(Cost) 열이나 지면 열(YouTube, Google 검색, GDN)을 찾지 못했습니다.');
-  const val = (r, j) => { const p = parseNum(r[j] || ''); if (p && !p.blank && (p.pre || p.suf) && !unit[j]) unit[j] = {pre:p.pre, suf:p.suf}; return p ? p.v : null; };
+  const val = (r, j) => { const p = parseNum(r[j] || ''); if (p && !p.blank && (p.pre || p.suf) && !unit[j]) unit[j] = {pre:p.pre, suf:p.suf}; return p && !p.blank ? p.v : null; };
   let dup = false;
   for (const r of data){
     const dt = parseDate(r[dc]); let e = map.get(dt.key);
     if (e) dup = true; else { e = {dt, c:{}, s:{}, n:nets.map(() => 0)}; map.set(dt.key, e); }
-    for (const k of ['cost','inst','sign','purch','impr','click']) if (kinds[k] !== undefined) e.c[k] = (e.c[k] || 0) + (val(r, kinds[k]) || 0);
+    for (const k of ['cost','inst','sign','purch','impr','click']) if (kinds[k] !== undefined){ const v = val(r, kinds[k]); if (v != null) e.c[k] = (e.c[k] || 0) + v; else if (!(k in e.c)) e.c[k] = null; }
     for (const k of ['cpi','cpm','ctr','cpc','cpas']) if (kinds[k] !== undefined) e.s[k] = val(r, kinds[k]);
     nets.forEach((nt, q) => e.n[q] += val(r, nt.j) || 0);
   }
@@ -270,8 +273,15 @@ const MET = {
 };
 const ORDER = ['share','impr','cpm','ctr','click','cost','inst','cpi','sign','cvr','cpas'];
 const div = (a, b) => a == null || b == null || !b ? null : a / b;
+const NEED = {impr:['impr'], click:['click'], cost:['cost'], inst:['inst'], sign:['sign'], cpi:['cost','inst'], cpm:['cost','impr'], ctr:['click','impr'], cvr:['sign','inst'], cpas:['cost','sign']};
+const known = k => st.D.c[k] ? sum(st.D.c[k].filter(v => v != null)) : null;
+const gaps = () => Object.values(st.D.c).some(a => a.some(v => v == null));
 function agg(k, I){
-  const D = st.D, S = key => D.c[key] ? sum(I.map(i => D.c[key][i])) : null;
+  const D = st.D, need = NEED[k] || [];
+  if (need.some(key => !D.c[key])) return null;
+  I = I.filter(i => need.every(key => D.c[key][i] != null));
+  if (k !== 'share' && !I.length) return null;
+  const S = key => sum(I.map(i => D.c[key][i]));
   switch (k){
     case 'share': { const t = sum(I.map(i => sum(D.nets.map(n => n.v[i])))); return t ? sum(I.map(i => D.nets[st.focus].v[i])) / t * 100 : null; }
     case 'impr': case 'click': case 'cost': case 'inst': case 'sign': return D.c[k] ? S(k) / I.length : null;
@@ -308,10 +318,16 @@ const dfull = d => `${d.y}-${String(d.mo).padStart(2, '0')}-${String(d.d).padSta
 const josa = (w, a, b) => { const c = w.charCodeAt(w.length - 1); return c >= 0xAC00 && c <= 0xD7A3 && (c - 0xAC00) % 28 ? a : b; };
 
 function autoPick(){
-  const D = st.D, share = q => D.dates.map((_, i) => { const t = sum(D.nets.map(n => n.v[i])); return t ? D.nets[q].v[i] / t : 0; });
-  let best = {q:0, gain:-1, p:Math.max(1, Math.floor(D.n * 2 / 3))};
-  D.nets.forEach((_, q) => { const s = share(q); let i = D.n - 1; while (i > 0 && s[i] > s[i - 1]) i--;
-    const gain = s[D.n - 1] - s[i]; if (i < D.n - 1 && gain > best.gain) best = {q, gain, p:Math.max(1, i + 1)}; });
+  // focus network + pivot day: the split where that network's cost share jumps most clearly
+  // (after-share minus before-share, weighted like a t-score so a 1-day spike does not win),
+  // looking only at the latter half so the story is about the recent change
+  const D = st.D, tot = D.dates.map((_, i) => sum(D.nets.map(n => n.v[i])));
+  const shr = (q, I) => { const t = sum(I.map(i => tot[i])); return t ? sum(I.map(i => D.nets[q].v[i])) / t : 0; };
+  let best = {q:0, score:-Infinity, p:Math.max(1, Math.floor(D.n * 2 / 3))};
+  D.nets.forEach((_, q) => { for (let p = Math.max(2, Math.floor(D.n / 2)); p <= D.n - 2; p++){
+    const B = [...Array(p).keys()], A = [...Array(D.n - p).keys()].map(i => i + p);
+    const score = (shr(q, A) - shr(q, B)) * Math.sqrt(A.length * B.length / D.n);
+    if (score > best.score) best = {q, score, p}; } });
   st.focus = best.q; st.pivot = Math.min(best.p, D.n - 1);
 }
 
@@ -448,12 +464,12 @@ function drawTables(){ if (!st.D) return; Object.keys(TABLES).forEach(drawTable)
 function drawTable(kind){
   const D = st.D, T = TABLES[kind], cv = $(T.cv), ctx = cv.getContext('2d'), cols = tableCols(kind), n = D.n;
   const F = '13px "IBM Plex Sans KR", system-ui, sans-serif', FB = '700 13px "IBM Plex Sans KR", system-ui, sans-serif', FH = '500 12px "IBM Plex Sans KR", system-ui, sans-serif';
-  const txt = (c, i) => c.t ? (i < 0 ? '합계' : c.t(i)) : c.f ? c.f(c.v(i)) : (c.sumTotal && i < 0 ? fmt(c.k, agg(c.k, [...Array(n).keys()]) * n) : fmt(c.k, c.v(i)));
+  const txt = (c, i) => c.t ? (i < 0 ? '합계' : c.t(i)) : c.f ? c.f(c.v(i)) : (c.sumTotal && i < 0 ? fmt(c.k, known(c.k)) : fmt(c.k, c.v(i)));
   ctx.font = FB;
   cols.forEach(c => { let w = 0; ctx.font = FH; w = ctx.measureText(c.h).width; ctx.font = FB; for (let i = -1; i < n; i++) w = Math.max(w, ctx.measureText(txt(c, i)).width); c.tw = 0; for (let i = -1; i < n; i++) c.tw = Math.max(c.tw, ctx.measureText(txt(c, i)).width); c.w = Math.ceil(Math.max(w, c.bar ? c.tw + 40 : 0)) + 26; });
   const share = kind === 'net' || st.netMode === 'share';
   const title = `${D.source ? D.source + ' ' : ''}${T.title}`, sub = `${dfull(D.dates[0])} ~ ${dfull(D.dates[n - 1])}  |  음영 행 = ${dlab(D.dates[st.pivot])}부터 이후 구간`;
-  const foot = kind === 'net' ? '합계 행: 기간 전체 지면 비용 합계 중 비중.' : `합계 행: 개수와 금액은 합계, 비율은 구간 합계로 다시 계산.${kind === 'all' && share ? ' 지면 열은 그날 지면 비용 합계 중 비중.' : ''}${avail('cvr') ? '  가입 CVR = signup ÷ install' : ''}`;
+  const foot = kind === 'net' ? '합계 행: 기간 전체 지면 비용 합계 중 비중.' : `합계 행: 개수와 금액은 합계, 비율은 구간 합계로 다시 계산.${kind === 'all' && share ? ' 지면 열은 그날 지면 비용 합계 중 비중.' : ''}${avail('cvr') ? '  가입 CVR = signup ÷ install' : ''}${gaps() ? '  – = 값 없음 (비율 합계는 값이 있는 날만으로 계산)' : ''}`;
   ctx.font = '700 18px "IBM Plex Sans KR", system-ui, sans-serif'; let minW = ctx.measureText(title).width; ctx.font = F; minW = Math.max(minW, ctx.measureText(sub).width); ctx.font = '12px "IBM Plex Sans KR", system-ui, sans-serif'; minW = Math.max(minW, ctx.measureText(foot).width);
   const extra = Math.max(0, Math.ceil(minW) - sum(cols.map(c => c.w))); if (extra) cols[0].w += extra;
   const P = 22, TH = 58, HH = 34, RH = 28, W = P * 2 + sum(cols.map(c => c.w)), H = P + TH + HH + (n + 1) * RH + 34 + P, dpr = 2;
