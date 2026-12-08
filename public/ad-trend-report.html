@@ -194,6 +194,7 @@ function parseDate(s){
   if (!s) return null;
   let m = s.match(/(\d{4})\s*년\s*(\d{1,2})\s*월\s*(\d{1,2})\s*일/) || s.match(/^(\d{4})[-./]\s*(\d{1,2})[-./]\s*(\d{1,2})/), y, mo, d;
   if (m){ y = +m[1]; mo = +m[2]; d = +m[3]; }
+  else if ((m = s.match(/^(\d{1,2})\s*월\s*(\d{1,2})\s*일?\s*,?\s*(\d{4})/))){ y = +m[3]; mo = +m[1]; d = +m[2]; }
   else { m = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/); if (!m) return null; y = +m[3]; mo = +m[1]; d = +m[2]; }
   if (mo < 1 || mo > 12 || d < 1 || d > 31) return null;
   return {key:y*10000+mo*100+d, y, mo, d, dow:new Date(y, mo-1, d).getDay()};
@@ -224,7 +225,7 @@ function classify(h){
 function build(rows){
   let start = -1, dc = -1;
   for (let i = 0; i < rows.length && start < 0; i++) if (rows[i].length > 1) for (let j = 0; j < rows[i].length; j++) if (parseDate(rows[i][j]) && (rows[i][j].match(/\d{4}/g) || []).length === 1){ start = i; dc = j; break; }
-  if (start < 0) throw new Error('날짜 열을 찾지 못했습니다. date_ 열에 2026-11-16 같은 날짜가 있어야 합니다.');
+  if (start < 0) throw new Error('날짜 열을 찾지 못했습니다. 날짜가 2026-12-01, 2026년 12월 1일, 12월 1, 2026 중 한 형식이어야 합니다.');
   let hi = start - 1; while (hi >= 0 && rows[hi].length < 3) hi--;
   if (hi < 0) throw new Error('머리글 행을 찾지 못했습니다. 머리글 행까지 함께 복사해 주세요.');
   const head = rows[hi], data = rows.slice(start).filter(r => parseDate(r[dc] || ''));
