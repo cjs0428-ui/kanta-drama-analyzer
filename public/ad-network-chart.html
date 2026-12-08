@@ -550,7 +550,10 @@ function load(text, name, only){
   if (data){ const ex = data.metrics.findIndex(m => /^(비용|cost)$/i.test(m.name)); st.data = data; st.metric = ex >= 0 ? ex : Math.max(0, data.metrics.findIndex(m => /비용|cost/i.test(m.name))); st.hidden.clear(); st.file = name; }
   const er = $('#err');
   if (P || data){ er.hidden = true; if (st.data) render(); else renderPerf(); }
-  else { er.textContent = `${name}: ${errs[0]}`; er.hidden = false; }
+  else {
+    const D = st.data, kept = D ? ` 파일을 읽지 못해 아래 화면은 이전 데이터(${D.dates[0].y}.${D.dates[0].mo}.${D.dates[0].d} – ${D.dates.at(-1).mo}.${D.dates.at(-1).d}${st.file === SAMPLE_NAME ? ', 기본 예시' : ''})를 그대로 보여 주고 있습니다.` : '';
+    er.textContent = `${name}: ${errs[0]}${kept}`; er.hidden = false;
+  }
 }
 async function readFile(f, only){
   const buf = await f.arrayBuffer(), b = new Uint8Array(buf);
