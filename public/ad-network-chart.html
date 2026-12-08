@@ -245,8 +245,9 @@ function build(rows){
   const ds = [...dates.values()].sort((a, b) => a.key - b.key);
   return {dates:ds, metrics:metrics.map(m => {
     let series = m.series.map(s => ({name:s, v:ds.map(d => m.vals.get(d.key + '|' + s) || 0)}));
+    // largest total first, so table columns, legends and stacks follow the period's cost ranking
+    series.sort((a, b) => sum(b.v) - sum(a.v));
     if (series.length > 8){
-      series.sort((a, b) => sum(b.v) - sum(a.v));
       const rest = series.slice(7);
       series = series.slice(0, 7).concat({name:'기타', v:ds.map((_, i) => rest.reduce((a, s) => a + s.v[i], 0))});
     }
