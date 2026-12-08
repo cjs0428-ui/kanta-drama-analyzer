@@ -99,3 +99,75 @@ def composite2(k, orig, Kf, P, T, thr=48, base=None):
     m = cv2.GaussianBlur(m.astype(np.float32), (0, 0), 1.5)
     w = ((1 - m) * valid)[..., None]
     return np.clip(o * (1 - w) + kw * field * w, 0, 255).astype(np.uint8)
+
+# --- v10 additions -------------------------------------------------------------------------
+def _boxes(o, zm):
+    # pure-white subtitle/label boxes inside the overlay zone: fill the bounding box of large, dense white components
+    wm = ((o.min(2) > 242) & (zm > 0)).astype(np.uint8)
+    wm = cv2.morphologyEx(wm, cv2.MORPH_CLOSE, cv2.getStructuringElement(cv2.MORPH_RECT, (25, 25)))
+    n, lab, st, _ = cv2.connectedComponentsWithStats(wm)
+    out = np.zeros_like(wm)
+    for i in range(1, n):
+        x, y, w, h, a = st[i]
+        if w > 120 and h > 35 and a > 0.75 * w * h:
+            out[max(y - 2, 0):y + h + 2, max(x - 2, 0):x + w + 2] = 1
+    return out
+def _photo_rows(o, y0, y1):
+    # rows of the band where the original frame is real photo (side margins not pure black)
+    side = np.concatenate([o[:, :90], o[:, -90:]], 1).mean((1, 2))
+    r = np.zeros(1920, np.float32); ys = [y for y in range(y0, y1) if side[y] > 4]
+    if ys: r[min(ys):max(ys) + 1] = 1
+    return r
+def composite3(k, orig, Kf, P, T, thr=48, base=None):
+    a, b, nb, sy = SC[k]; y0, y1 = BAND[k]
+    o = orig.astype(np.float32)
+    if k in FIXED:
+        return composite_fixed3(k, orig, Kf, sy)
+    M3 = to3(T) @ np.float32([[1, 0, 0], [0, 1, sy], [0, 0, 1]]); A = M3[:2]
+    kw = cv2.warpAffine(Kf, A, (1080, 1920), flags=cv2.INTER_LINEAR)
+    pw = cv2.warpAffine(P, A, (1080, 1920), flags=cv2.INTER_LINEAR)
+    valid = (cv2.warpAffine(np.ones((1080, 1080), np.float32), A, (1080, 1920), flags=cv2.INTER_LINEAR) > 0.999).astype(np.float32)
+    valid[:y0] = 0; valid[y1:] = 0
+    valid *= _photo_rows(o, y0, y1)[:, None]
+    zm = zone(k); bx = _boxes(o, zm)
+    v = valid.copy()
+    for it in range(2):
+        field = (G(o * v[..., None]) + 1) / (G(pw * v[..., None]) + 1)
+        d = np.abs(o - pw * field).max(2)
+        m = (d > thr).astype(np.uint8)
+        if base is not None:
+            bw = cv2.warpAffine(base.astype(np.float32), T, (1080, 1920), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)
+            ap = (np.abs(o - bw).max(2) > thr).astype(np.uint8)
+            ap = cv2.dilate(cv2.morphologyEx(ap, cv2.MORPH_OPEN, E3), E5)
+            m = m & (zm | ap)
+        m = cv2.morphologyEx(m, cv2.MORPH_OPEN, E3); m = cv2.dilate(m, E5)
+        m = m | bx
+        v = valid * (1 - m)
+    m = cv2.GaussianBlur(m.astype(np.float32), (0, 0), 1.5)
+    w = ((1 - m) * valid)[..., None]
+    return np.clip(o * (1 - w) + kw * field * w, 0, 255).astype(np.uint8)
+def _fixmask3(k, o):
+    # E: whole band. I: everything left of the big phone (phone outline found per frame, so the
+    # original mascot never peeks out and the clip never covers the phone); subtitle always kept.
+    ymax, xmax = FIXED[k]
+    w = np.zeros((1920, 1080), np.float32); w[420:ymax] = 1
+    if k == 'I':
+        nz = (o.max(2) > 25).astype(np.uint8)
+        n, lab, st, _ = cv2.connectedComponentsWithStats(nz)
+        scr = (o[:, 560:].min(2) > 200)
+        ids = set(np.unique(lab[:, 560:][scr])) - {0}
+        ph = np.isin(lab, list(ids)).astype(np.uint8)
+        ph[1280:] = 0
+        ph = cv2.dilate(ph, np.ones((9, 9), np.uint8))
+        xs = np.where(ph.any(1), ph.argmax(1), 540)       # phone left edge per row
+        xs = np.minimum(xs, 560)
+        cols = np.arange(1080)[None, :]
+        w[cols >= xs[:, None]] = 0
+    sub = np.zeros((1920, 1080), np.uint8); sub[1280:] = (o[1280:].max(2) > 50)
+    w[cv2.dilate(sub, np.ones((15, 15), np.uint8)) > 0] = 0
+    return G(w, 3)[..., None]
+def composite_fixed3(k, orig, Kf, sy):
+    o = orig.astype(np.float32)
+    kw = cv2.warpAffine(Kf, np.float32([[1, 0, 0], [0, 1, sy]]), (1080, 1920), flags=cv2.INTER_LINEAR)
+    w = _fixmask3(k, o)
+    return np.clip(o * (1 - w) + kw * w, 0, 255).astype(np.uint8)
