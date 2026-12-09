@@ -27,33 +27,45 @@ print('box',(bx0,by0,bx1,by1),'text',(tx0,ty0,tx1,ty1),'blue',BLUE,'ink',INK,'bg
 def ink(t,fs,wt):
     im=Image.new('L',(int(fs*10),int(fs*3)),0); ImageDraw.Draw(im).text((fs,fs),t,font=font(fs,wt),fill=255); a=np.array(im)
     ys,xs=np.where(a>60); return a,(xs.min(),ys.min(),xs.max(),ys.max())
-best=None
-for wt in (900,):
-    for k in range(80,500):
-        fs=k/2; _,(a,b,c,d)=ink('15%OFF',fs,wt); e=abs((c-a+1)-(tx1-tx0+1))
-        if best is None or e<best[0]: best=(e,wt,fs)
-_,WT,FS=best; print('font',WT,FS)
-# build new design layer at stable scale: RGBA canvas covering region
-f15=font(FS,WT); fk=font(FS*K,WT)
-L=Image.new('RGBA',(W,H),(0,0,0,0)); d=ImageDraw.Draw(L)
-_,(a0,b0,c0,d0)=ink('15%OFF',FS,WT)
-# measure on a scratch to align: draw '15%OFF' at origin o so ink matches old ink
-ox=tx0-(a0-FS); oy=ty0-(b0-FS)
-# baseline y = oy + ascent of f15
-asc15=f15.getmetrics()[0]; base=oy+asc15
-_,(ka,kb,kc,kd)=ink('追加',FS*K,WT); kw=kc-ka+1; gap=FS*0.06
-w15=c0-a0+1; grp=kw+gap+w15; gx0=(tx0+tx1)/2-grp/2
-x15=gx0+kw+gap-(a0-FS); xk=gx0-(ka-FS*K)
-asck=fk.getmetrics()[0]
-nb0=bx0-(tx0-gx0); nb1=bx1+((gx0+grp)-1-tx1)
-d.rectangle((nb0,by0,nb1,by1),fill=tuple(int(v) for v in BLUE)+(255,))
-d.text((x15,base-asc15),'15%OFF',font=f15,fill=tuple(int(v) for v in INK)+(255,))
-d.text((xk,base-asck),'追加',font=fk,fill=tuple(int(v) for v in INK)+(255,))
-NL=np.array(L).astype(np.float32)
-# region R
-ext=max(nb1-nb0,bx1-bx0)*0.6+20
-RY0=int(BCY-BH*0.5*1.25-12); RY1=int(BCY+BH*0.5*1.25+12); RXa=int(max(0,BCX-ext)); RXb=int(min(RX1,BCX+ext))
-print('new box',(nb0,nb1),'R',(RXa,RY0,RXb,RY1))
+# ---- v12 design: keep ORIGINAL 15%OFF pixels; add 追加 inside the extended box; re-center block ----
+dh=ty1-ty0+1
+KS=None
+for k in range(20,600):
+    fs=k/2; _,(a_,b_,c_,d_)=ink('追加',fs,900)
+    if d_-b_+1>=0.6*dh: KS=fs; break
+_,(ka,kb,kc,kd)=ink('追加',KS,900); kw=kc-ka+1
+gap=int(round(0.12*dh)); pad=max(8,int(ty0-by0))
+kx1=tx0-gap; kx0=kx1-kw+1; nb0=kx0-pad
+L0=min(bx0,tx0); R0=max(bx1,tx1); c0=(L0+R0)/2
+dx=int(round(c0-(nb0+R0)/2)); nb1=bx1
+print('font 追加',KS,'gap',gap,'pad',pad,'dx',dx)
+lay=np.zeros((H,W,4),np.float32)
+lay[by0:by1+1,nb0+dx:bx1+1+dx,:3]=BLUE; lay[by0:by1+1,nb0+dx:bx1+1+dx,3]=255
+for yy in (by0-1,by1+1):   # soft top/bottom edge rows, sampled from original box edge
+    ec=np.median(st[yy,bx0+2:bx0+12].reshape(-1,3),axis=0)
+    lay[yy,nb0+dx:bx0+dx,:3]=ec; lay[yy,nb0+dx:bx0+dx,3]=255
+lay[by0-1:by1+2,bx0+dx:bx1+2+dx,:3]=st[by0-1:by1+2,bx0:bx1+2]; lay[by0-1:by1+2,bx0+dx:bx1+2+dx,3]=255
+Lum=st.astype(np.float32).mean(2); bgl=float(BG.mean()); inkl=float(INK.mean())
+AL=np.clip((bgl-Lum)/(bgl-inkl),0,1)
+ya,yb_=ty0-4,ty1+5
+# left overhang (now inside the extended box): ink over blue
+xa,xb=tx0-3,bx0
+if xb>xa:
+    a=AL[ya:yb_,xa:xb,None]; lay[ya:yb_,xa+dx:xb+dx,:3]=INK*a+BLUE*(1-a); lay[ya:yb_,xa+dx:xb+dx,3]=255
+# right overhang (outside box): ink with alpha
+xa,xb=bx1+2,tx1+4
+if xb>xa:
+    a=AL[ya:yb_,xa:xb]; lay[ya:yb_,xa+dx:xb+dx,:3]=INK; lay[ya:yb_,xa+dx:xb+dx,3]=a*255
+# 追加: ink right edge = kx1, ink bottom = text bottom
+m=Image.new('L',(W,H),0); fk=font(KS,900)
+ImageDraw.Draw(m).text((kx0+dx-(ka-KS),ty1-(kd-KS)),'追加',font=fk,fill=255)
+mm=np.array(m).astype(np.float32)[:,:,None]/255
+lay[:,:,:3]=lay[:,:,:3]*(1-mm)+INK*mm; lay[:,:,3:]=np.maximum(lay[:,:,3:],mm*255)
+NL=lay
+X0n=min(nb0+dx,tx0+dx); X1n=max(bx1,tx1)+dx
+RY0=int(BCY-BH*0.5*1.25-12); RY1=int(BCY+BH*0.5*1.25+12)
+RXa=int(max(0,min(X0n,tx0,bx0)-0.2*BW-10)); RXb=int(min(RX1,max(X1n,tx1,bx1)+0.2*BW+10))
+print('new box',(nb0+dx,nb1+dx),'R',(RXa,RY0,RXb,RY1))
 def compose_new(base,scale,cx=None,cy=None,b=None):
     """erase old design (box + text, at current scale) on base region, then draw new design scaled about center"""
     cx=BCX if cx is None else cx; cy=BCY if cy is None else cy
