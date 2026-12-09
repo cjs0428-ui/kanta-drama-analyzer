@@ -35,7 +35,7 @@ def keep_slides(p, idx):
 def info(kind):
     return (f'<심의 정보>\n{kind} 접수 / {BOJONG}({PROD})\n\n'
             f'- 문서 번호 : {DOCNO}\n- 접수 날짜 : \n- 심의완료 여부 : \n- 준법심의필 : \n- 준법심의 승인일자 : \n'
-            '- 손해보험협회 심의필 : ' + ('' if kind == '협회심의' else '(협회심의 건만 기재)') + '\n')
+            '- 손해보험협회 심의필 : ' + ('' if kind in ('협회심의', '정규심의') else '(협회심의 건만 기재)') + '\n')
 
 
 def clean(t):
@@ -77,7 +77,7 @@ print(C, PLAN, LAST)
 def build_review(kind):
     p = Presentation(SRC)
     S = list(p.slides)
-    idx = ([C['mock']] if kind == '준법심의' else []) + C['scenes']
+    idx = ([C['mock']] if kind in ('준법심의', '정규심의') else []) + C['scenes']
     keep_slides(p, idx)
     for k, i in enumerate(idx):
         s = S[i]
@@ -111,7 +111,7 @@ def build_attach(kind, npg):
     t = gf.table
     t._tbl.append(copy.deepcopy(t._tbl.tr_lst[-1]))
     n = len(t.rows) - 1
-    rng = (f'심의안 1p 광고 문구 · 2~{npg}p 영상 장면 구성(S#1~{LAST})' if kind == '준법심의'
+    rng = (f'심의안 1p 광고 문구 · 2~{npg}p 영상 장면 구성(S#1~{LAST})' if kind in ('준법심의', '정규심의')
            else f'심의안 1~{npg}p 영상 장면 구성(S#1~{LAST})')
     for c, v in ((t.cell(n, 0), '해당 장표'), (t.cell(n, 1), rng), (t.cell(n, 2), '')):
         tf = c.text_frame
@@ -134,7 +134,7 @@ def build_attach(kind, npg):
     return fn
 
 
-for kind in ('준법심의', '협회심의'):
+for kind in ('정규심의',):
     fn, npg = build_review(kind)
     print(fn, npg)
     print(build_attach(kind, npg))

@@ -7,7 +7,7 @@ from pptx.util import Inches
 
 K = '/tmp/claude-0/s/942863869570/scratchpad/kt/'
 T = '/tmp/claude-0/s/942863869570/scratchpad/toon/'
-OUT = K + 'guide_out/'
+OUT = K + 'guide_out2/'
 os.makedirs(OUT, exist_ok=True)
 DATE = '261209'
 MEDIA = {
@@ -43,7 +43,7 @@ def notes(s, text):
 def info(kind):
     return (f'<심의 정보>\n{kind} 접수 / 간편건강(올바른맞춤간편보험)\n\n'
             '- 문서 번호 : \n- 접수 날짜 : \n- 심의완료 여부 : \n- 준법심의필 : \n- 준법심의 승인일자 : \n'
-            '- 손해보험협회 심의필 : ' + ('' if kind == '협회심의' else '(협회심의 건만 기재)') + '\n')
+            '- 손해보험협회 심의필 : ' + ('' if kind in ('협회심의', '정규심의') else '(협회심의 건만 기재)') + '\n')
 
 
 PLAN = ('당뇨 등 병력이 있으면 무조건 간편보험뿐이라고 생각하는 오해를 메리 캐릭터 웹툰 스토리로 보여주고, '
@@ -68,7 +68,7 @@ def build_review(tag, kind):
     m = MEDIA[tag]
     p = Presentation(m['src'])
     S = list(p.slides)
-    idx = ([4] if kind == '준법심의' else []) + [6, 7, 8, 9]
+    idx = ([4] if kind in ('준법심의', '정규심의') else []) + [6, 7, 8, 9]
     pages = [S[i] for i in idx]
     keep_slides(p, idx)
     npg = len(pages)
@@ -112,7 +112,7 @@ def build_attach(tag, kind, npg):
     tr = copy.deepcopy(t._tbl.tr_lst[-1])
     t._tbl.append(tr)
     row = t.rows[len(t.rows) - 1]
-    rng = (f'심의안 1p 광고 문구 · 2~{npg}p 영상 장면 구성(S#1~S#7)' if kind == '준법심의'
+    rng = (f'심의안 1p 광고 문구 · 2~{npg}p 영상 장면 구성(S#1~S#7)' if kind in ('준법심의', '정규심의')
            else f'심의안 1~{npg}p 영상 장면 구성(S#1~S#7)')
     for c, v in ((row.cells[0], '해당 장표'), (row.cells[1], rng)):
         tf = c.text_frame
@@ -130,7 +130,7 @@ def build_attach(tag, kind, npg):
 
 
 for tag in MEDIA:
-    for kind in ('준법심의', '협회심의'):
+    for kind in ('정규심의',):
         fn, npg = build_review(tag, kind)
         fa = build_attach(tag, kind, npg)
         print(fn, npg); print(fa)
