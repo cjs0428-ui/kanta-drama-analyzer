@@ -22,7 +22,7 @@ AD = {
                     '간편심사 기준으로 내 보험료부터 확인해 보세요!',
                     '(인수지침에 따라 가입이 제한될 수 있음)'],
               title='간편심사 보험료 확인하기'),
-    'B': dict(sq=R + 'dlpo_square/DLPO_간편건강_B_메리가족_정방형.png', lp=R + 'dlpo_longform/DLPO_간편건강_B_롱폼(917)_v2.png',
+    'B': dict(sq=R + 'dlpo_square/DLPO_간편건강_B_메리가족_정방형.png', lp=R + 'dlpo_longform/DLPO_간편건강_B_롱폼(917)_v3.png',
               nm='DLPO B · 메리가족',
               body=['병력 있는데 건강체 될까?🤔',
                     '일반심사? 간편심사? 3가지 질문으로 간편하게 확인해요.',
