@@ -92,11 +92,12 @@ def fill_mock(s, n, k):
 
 def fill_enl(s, n, k):
     a = AD[k]
-    chip(find(s, '상단 박스'), f'[심의원안{n}] 확대 버전', 2.6)
+    remove(find(s, '상단 박스'))
+    tb(s, 0.15, 0.97, 8.6, 0.3, f'소재명: {a["nm"]} 정방형 단컷 (단일 이미지 · 1080 x 1080)', size=11, bold=True)
     set_blob(s, find(s, 'Picture 37'), sq1080(k))
-    set_text(find(s, 'TextBox 38'), f'{a["nm"].split(" · ")[0]} 정방형 · 1080 x 1080 (대표 사이즈)')
+    set_text(find(s, 'TextBox 38'), f'{a["nm"].split(" · ")[0]} 정방형 · 1080 x 1080')
     lb = find(s, startswith='협회심의 대상')
-    set_text(lb, [[('협회심의 대상', {'bold': True, 'size': 12})], [(f'{a["nm"].split(" · ")[0]} · 이미지 내 협회 심의필 기재', {'size': 9.5})]])
+    set_text(lb, [[('협회심의 대상', {'bold': True, 'size': 12})], [(f'{a["nm"].split(" · ")[0]} 정방형 · 이미지 내 협회 심의필 기재', {'size': 9.5})]])
 
 
 def lp_pages(n, k):
@@ -113,10 +114,10 @@ def lp_pages(n, k):
                     remove(sh)
             if sh.shape_type == 9:
                 remove(sh)
-        chip(find(s, '상단 박스'), f'[심의원안{n}] 상세페이지 ({pg + 1}/{SEG // per})', 3.6)
-        tb(s, 0.15, 0.97, 8.6, 0.3, f'소재명: {AD[k]["nm"].split(" · ")[0]} 상세페이지(랜딩) · 롱폼 단일 이미지 {W0} x {H0} · 위→아래 순서로 {SEG}분할 기재',
+        remove(find(s, '상단 박스'))
+        tb(s, 0.15, 0.97, 8.6, 0.3, f'소재명: {AD[k]["nm"]} 상세페이지 롱폼 (단일 이미지 {W0} x {H0} · 위→아래 순서로 나누어 기재)',
            size=11, bold=True)
-        top, hmax = 1.62, 5.55
+        top, hmax = 1.5, 5.6
         cw = hmax * sg[0][1] / sg[0][2]
         gap = 0.32
         x0 = (13.333 - (3 * cw + 2 * gap)) / 2
@@ -127,20 +128,21 @@ def lp_pages(n, k):
             ch = cw * h / w
             s.shapes.add_picture(f, Inches(x), Inches(top), Inches(cw), Inches(ch))
             frame(s, x, top, cw, ch, 'kyo', pad=0.03, lw=2.25)
-            tb(s, x, top - 0.3, cw, 0.26, f'{i + 1} / {SEG}', size=10, bold=True, color=RED, align='center')
         tb(s, 0.35, 7.2, 12.6, 0.28,
            [[('협회심의 대상', {'bold': True, 'color': RED}),
-             (f'  상세페이지 {k} 이미지 전체 · 하단 유의사항 내 협회 심의필 기재 (마지막 {SEG}/{SEG} 컷)' if pg == SEG // per - 1 else f'  상세페이지 {k} 이미지 전체 · 다음 장 이어짐', {'color': GRAY})]],
+             (f'  상세페이지 {k} 이미지 전체 · 하단 유의사항 내 협회 심의필 기재' if pg == SEG // per - 1 else f'  상세페이지 {k} 이미지 전체 · 다음 장에 이어짐', {'color': GRAY})]],
            size=10.5)
         pages.append(s)
     return pages
 
 
-MOCK_B = dup_slide(p, MOCK); ENL_B = dup_slide(p, ENL)
-fill_mock(MOCK, 1, 'A'); fill_enl(ENL, 1, 'A')
-fill_mock(MOCK_B, 2, 'B'); fill_enl(ENL_B, 2, 'B')
+for nm in ('Rectangle 43',):  # 준법심의 범례(텍스트·CTA) 삭제: DLPO는 문구 없이 이미지만 접수
+    sh = find(ENL, nm)
+    if sh is not None: remove(sh)
+ENL_B = dup_slide(p, ENL)
 LA = lp_pages(1, 'A'); LB = lp_pages(2, 'B')
-order = [MOCK, ENL] + LA + [MOCK_B, ENL_B] + LB
+fill_enl(ENL, 1, 'A'); fill_enl(ENL_B, 2, 'B')
+order = [ENL] + LA + [ENL_B] + LB
 rest = [s for s in p.slides if all(s is not o for o in order)]
 reorder(p, order + rest)
 for s in rest:
@@ -154,7 +156,7 @@ renumber(p)
 fn = OUT + f'/(에코)메리츠화재_간편건강DLPO_{NAME}_정규심의_심의안_{DATE}.pptx'
 p.save(fn)
 print(fn, len(p.slides))
-npA = 2 + len(LA)
+npA = 1 + len(LA)
 
 # ---------- 첨부(기획의도·가이드·증빙)
 q = Presentation(BASE)
@@ -168,11 +170,11 @@ table_rows(t, 5)
 rows = [
     ('타겟', '메타 지면(인스타그램·페이스북)에서 고혈압·당뇨 등 병력이나 나이 때문에 보험 가입을 고민하는 유병자·고령자'),
     ('소구점', '병력이 있어도 3가지 질문(간편심사)으로 가입을 검토할 수 있고, 보험료부터 확인한 뒤 일반심사 가능 여부도 상담사와 함께 확인'),
-    ('기획 의도', '· [심의원안1] DLPO A: "아파도 가입이 될까?" 고민과 오해(혈압 높으면 가입 불가 / 증상 없으면 안 알려도 됨)를 메리 캐릭터로 바로잡고, '
+    ('기획 의도', '· DLPO A: "아파도 가입이 될까?" 고민과 오해(혈압 높으면 가입 불가 / 증상 없으면 안 알려도 됨)를 메리 캐릭터로 바로잡고, '
                  '간편심사 기준 보험료 확인으로 유도 → 상세페이지 A에서 3가지 질문·보장 내용(특약)·가입 절차 안내\n'
-                 '· [심의원안2] DLPO B: "병력 있는데 건강체 될까?" 질문에 3가지 질문으로 간편하게 확인하고 일반심사 가능 여부도 상담사와 함께 확인하도록 유도 '
+                 '· DLPO B: "병력 있는데 건강체 될까?" 질문에 3가지 질문으로 간편하게 확인하고 일반심사 가능 여부도 상담사와 함께 확인하도록 유도 '
                  '→ 상세페이지 B에서 일반심사·간편심사 비교, 보장 내용(특약)·가입 절차 안내'),
-    ('해당 장표', f'심의안 1~{npA}p [심의원안1] DLPO A (광고 문구·정방형 이미지·상세페이지) · {npA + 1}~{2 * npA}p [심의원안2] DLPO B'),
+    ('해당 장표', f'심의안 1~{npA}p DLPO A (정방형 단컷·상세페이지 롱폼) · {npA + 1}~{2 * npA}p DLPO B (정방형 단컷·상세페이지 롱폼) / 이미지만 접수(광고 문구 없음)'),
 ]
 for r, (h, v) in zip(list(t.table.rows)[1:], rows):
     set_cell(r.cells[0], h)
