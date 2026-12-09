@@ -54,17 +54,23 @@ NL=np.array(L).astype(np.float32)
 ext=max(nb1-nb0,bx1-bx0)*0.6+20
 RY0=int(BCY-BH*0.5*1.25-12); RY1=int(BCY+BH*0.5*1.25+12); RXa=int(max(0,BCX-ext)); RXb=int(min(RX1,BCX+ext))
 print('new box',(nb0,nb1),'R',(RXa,RY0,RXb,RY1))
-def compose_new(scale):
-    """bg-filled region with new design scaled about box center"""
-    reg=np.empty((RY1-RY0,RXb-RXa,3),np.float32); reg[:]=BG
-    if scale<=0.01: return reg
+def compose_new(base,scale,cx=None,cy=None,b=None):
+    """erase old design (box + text, at current scale) on base region, then draw new design scaled about center"""
+    cx=BCX if cx is None else cx; cy=BCY if cy is None else cy
+    reg=base.copy()
+    if b is None: b=(bx0,by0,bx1,by1)
+    ex0=min(b[0],cx+(tx0-BCX)*scale); ex1=max(b[2],cx+(tx1-BCX)*scale)
+    ey0=min(b[1],cy+(ty0-BCY)*scale); ey1=max(b[3],cy+(ty1-BCY)*scale)
+    X0=max(0,int(ex0)-4-RXa); X1=min(RXb-RXa,int(ex1)+5-RXa); Y0=max(0,int(ey0)-4-RY0); Y1=min(RY1-RY0,int(ey1)+5-RY0)
+    reg[Y0:Y1,X0:X1]=BG
     lay=Image.fromarray(NL.astype(np.uint8),'RGBA').crop((RXa,RY0,RXb,RY1))
-    if abs(scale-1)>1e-3:
-        cx,cy=BCX-RXa,BCY-RY0; Wd,Hd=lay.size
-        lay=lay.transform((Wd,Hd),Image.AFFINE,(1/scale,0,cx-cx/scale,0,1/scale,cy-cy/scale),resample=Image.BICUBIC)
+    lx,ly=BCX-RXa,BCY-RY0; dx,dy=cx-BCX,cy-BCY
+    if abs(scale-1)>1e-3 or abs(dx)>0.01 or abs(dy)>0.01:
+        Wd,Hd=lay.size
+        lay=lay.transform((Wd,Hd),Image.AFFINE,(1/scale,0,lx-(lx+dx)/scale,0,1/scale,ly-(ly+dy)/scale),resample=Image.BICUBIC)
     a=np.array(lay).astype(np.float32); al=a[:,:,3:]/255
     return reg*(1-al)+a[:,:,:3]*al
-NEWR=compose_new(1.0); OLDR=st[RY0:RY1,RXa:RXb].astype(np.float32)
+OLDR=st[RY0:RY1,RXa:RXb].astype(np.float32); NEWR=compose_new(OLDR,1.0)
 Image.fromarray(np.clip(NEWR,0,255).astype(np.uint8)).save(out+'_newR.png')
 def hp(x): g=x.mean(2); return g-cv2.GaussianBlur(g,(0,0),3)
 HO=hp(OLDR); den=(HO*HO).sum()
@@ -75,7 +81,7 @@ for i,fr in enumerate(frames(src,W,H)):
     if 455<=i<STB:
         b=boxof(fr,RY0)
         if b is not None and b[1]>=RY0-5:
-            s=(b[2]-b[0]+1)/BW; F[RY0:RY1,RXa:RXb]=compose_new(s); log.append((i,'pop',round(float(s),3)))
+            s=(b[2]-b[0]+1)/BW; F[RY0:RY1,RXa:RXb]=compose_new(F[RY0:RY1,RXa:RXb],s,(b[0]+b[2])/2,(b[1]+b[3])/2,b); log.append((i,'pop',round(float(s),3)))
     elif STB<=i:
         R=F[RY0:RY1,RXa:RXb]; dd=np.abs(R-OLDR).mean()
         if dd<1.5: F[RY0:RY1,RXa:RXb]=NEWR; 
