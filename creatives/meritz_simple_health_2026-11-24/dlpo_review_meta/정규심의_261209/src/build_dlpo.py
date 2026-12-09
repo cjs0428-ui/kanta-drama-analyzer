@@ -108,7 +108,7 @@ def lp_pages(n, k):
     W0, H0 = im.size
     sc = W0 / 800
     pages = []
-    for gi, g in enumerate(CUTS[k]['groups']):  # 1장 = 1섹션(긴 섹션은 내용 블록 경계에서 2단 분할)
+    for gi, g in enumerate([CUTS[k]['thirds']]):  # 롱폼 1개 = 1장, 텍스트가 잘리지 않는 블록 경계에서 3분할
         grp = []
         for j, (a, b) in enumerate(g):
             f = W + f'{k}_sec{gi + 1}_{j + 1}.jpg'
@@ -119,12 +119,13 @@ def lp_pages(n, k):
             if sh.name in ('Picture 37', 'TextBox 38', 'Rectangle 39', '상단 박스') or sh.shape_type == 9 or (
                     sh.has_text_frame and (sh.text_frame.text.startswith('소재명') or '협회심의 대상' in sh.text_frame.text)):
                 remove(sh)
-        tb(s, 0.15, 0.97, 9.5, 0.3, f'소재명: {AD[k]["nm"]} 상세페이지 롱폼 (단일 이미지 {W0} x {H0} · 위→아래 순서로 내용 단위 구분 배치)',
+        tb(s, 0.15, 0.97, 9.5, 0.3, f'소재명: {AD[k]["nm"]} 상세페이지 롱폼 (단일 이미지 {W0} x {H0} · 왼쪽→오른쪽 순서로 3분할 배치)',
            size=11, bold=True)
-        top, hmax, wmax, gap = 1.45, 5.85, 5.9, 0.45
+        top, hmax, wmax, gap = 1.45, 5.85, 5.9, 0.6
         dims = []
+        wu = min(wmax, hmax * 800 / max(hc for _, hc in grp))  # 3조각 동일 폭
         for f, hc in grp:
-            w = min(wmax, hmax * 800 / hc)
+            w = wu
             dims.append((f, w, w * hc / 800))
         tot = sum(d[1] for d in dims) + gap * (len(dims) - 1)
         x = (13.333 - tot) / 2
@@ -143,7 +144,7 @@ for nm in ('Rectangle 43', 'Rectangle 44'):  # 준법/협회 범례 삭제: DLPO
 ENL_B = dup_slide(p, ENL)
 LA = lp_pages(1, 'A'); LB = lp_pages(2, 'B')
 fill_enl(ENL, 1, 'A'); fill_enl(ENL_B, 2, 'B')
-order = [ENL] + LA + [ENL_B] + LB
+order = [ENL, ENL_B] + LA + LB  # 정방형 단컷 2종 먼저, 상세페이지 롱폼 2종 뒤
 rest = [s for s in p.slides if all(s is not o for o in order)]
 reorder(p, order + rest)
 for s in rest:
@@ -157,7 +158,7 @@ renumber(p)
 fn = OUT + f'/(에코)메리츠화재_간편건강DLPO_{NAME}_정규심의_심의안_{DATE}.pptx'
 p.save(fn)
 print(fn, len(p.slides))
-npA = 1 + len(LA)
+npA = 1 + len(LA)  # (사용 안 함)
 
 # ---------- 첨부(기획의도·가이드·증빙)
 q = Presentation(BASE)
@@ -175,7 +176,7 @@ rows = [
                  '간편심사 기준 보험료 확인으로 유도 → 상세페이지 A에서 3가지 질문·보장 내용(특약)·가입 절차 안내\n'
                  '· DLPO B: "병력 있는데 건강체 될까?" 질문에 3가지 질문으로 간편하게 확인하고 일반심사 가능 여부도 상담사와 함께 확인하도록 유도 '
                  '→ 상세페이지 B에서 일반심사·간편심사 비교, 보장 내용(특약)·가입 절차 안내'),
-    ('해당 장표', f'심의안 1~{npA}p DLPO A (정방형 단컷·상세페이지 롱폼) · {npA + 1}~{2 * npA}p DLPO B (정방형 단컷·상세페이지 롱폼) / 이미지만 접수(광고 문구 없음)'),
+    ('해당 장표', '심의안 1p DLPO A 정방형 단컷 · 2p DLPO B 정방형 단컷 · 3p DLPO A 상세페이지 롱폼 · 4p DLPO B 상세페이지 롱폼 / 이미지만 접수(광고 문구 없음)'),
 ]
 for r, (h, v) in zip(list(t.table.rows)[1:], rows):
     set_cell(r.cells[0], h)
