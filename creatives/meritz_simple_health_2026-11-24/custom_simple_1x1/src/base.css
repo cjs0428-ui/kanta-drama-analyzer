@@ -1,0 +1,30 @@
+@font-face{font-family:P;src:url(file:///root/.fonts/Pretendard-Regular.otf);font-weight:400}
+@font-face{font-family:P;src:url(file:///root/.fonts/Pretendard-Medium.otf);font-weight:500}
+@font-face{font-family:P;src:url(file:///root/.fonts/Pretendard-SemiBold.otf);font-weight:600}
+@font-face{font-family:P;src:url(file:///root/.fonts/Pretendard-Bold.otf);font-weight:700}
+@font-face{font-family:P;src:url(file:///root/.fonts/Pretendard-ExtraBold.otf);font-weight:800}
+@font-face{font-family:P;src:url(file:///root/.fonts/Pretendard-Black.otf);font-weight:900}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{width:800px;height:800px;overflow:hidden}
+body{font-family:P;color:#1B1D22;letter-spacing:-0.03em;word-break:keep-all;position:relative}
+.hero{position:absolute;left:0;top:0;width:800px;height:500px;overflow:hidden}
+.hero img{position:absolute}
+.top{position:absolute;left:0;right:0;top:22px;text-align:center;z-index:2}
+.brand{display:flex;align-items:center;justify-content:center;gap:10px;font-size:17px;color:#4A4F58;font-weight:500}
+.brand b{font-family:Arial Black,P;font-weight:900;color:#E5262A;font-size:21px;letter-spacing:-0.02em}
+.badge{display:inline-block;margin-top:14px;background:#E5262A;color:#fff;font-size:19px;font-weight:800;padding:5px 14px}
+.badge.pill{border-radius:30px;padding:6px 22px}
+.h1{margin-top:10px;font-size:42px;font-weight:900;line-height:1.18;letter-spacing:-0.05em}
+.h2{display:inline-block;margin-top:4px;background:#E5262A;color:#fff;font-size:42px;font-weight:900;line-height:1.2;padding:0 12px;letter-spacing:-0.05em}
+.h2 em{font-style:normal;color:#FFE14D}
+.panel{position:absolute;left:0;right:0;top:500px;bottom:0;background:#fff;padding:26px 40px 0}
+.t{font-size:31px;font-weight:900;letter-spacing:-0.05em;line-height:1.2}
+.t em{font-style:normal;color:#E5262A}
+.s{margin-top:8px;font-size:18px;line-height:1.5;color:#6B717C;font-weight:500}
+.s b{color:#E5262A;font-weight:800}
+.list{margin-top:16px}
+.it{padding:0 0 0 0;margin-bottom:12px}
+.it .k{font-size:22px;font-weight:800;letter-spacing:-0.04em}
+.it .a{margin-top:2px;font-size:18px;color:#1F5EFF;font-weight:500}
+.foot{position:absolute;left:0;right:0;font-size:16px;color:#5E636C;text-align:center;font-weight:500}
+.sim{position:absolute;font-size:13px;line-height:1.4;color:#6B717C;font-weight:600;letter-spacing:-0.02em;z-index:4}
