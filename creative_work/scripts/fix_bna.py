@@ -1,0 +1,86 @@
+import sys,json,subprocess,numpy as np,cv2
+sys.path.insert(0,'/tmp/claude-0/s/916618789697/scratchpad/scripts')
+from fx_scan import frames
+from PIL import Image,ImageFont,ImageDraw
+FP='/tmp/claude-0/s/916618789697/scratchpad/fonts/NotoSansJP-VF.ttf'
+src,W,H,out=sys.argv[1],int(sys.argv[2]),int(sys.argv[3]),sys.argv[4]; RX1=int(sys.argv[5]) if len(sys.argv)>5 else W
+STB=500; K=0.5
+def font(fs,wt): f=ImageFont.truetype(FP,fs); f.set_variation_by_axes([wt]); return f
+def bluemask(a): a=a.astype(int); return (a[:,:,2]>200)&(a[:,:,0]<140)&(a[:,:,1]>150)
+def boxof(fr,ylo):
+    m=bluemask(fr); m[:ylo]=False; m[:,RX1:]=False
+    if m.sum()<4: return None
+    m=cv2.morphologyEx(m.astype(np.uint8),cv2.MORPH_CLOSE,np.ones((15,15),np.uint8))
+    n,lab,stt,_=cv2.connectedComponentsWithStats(m)
+    if n<2: return None
+    k=1+int(np.argmax(stt[1:,4])); x,y,w,h,a=stt[k]
+    return x,y,x+w-1,y+h-1,a
+# pass0: stable frame
+for i,fr in enumerate(frames(src,W,H)):
+    if i==STB: st=fr.copy(); break
+bx0,by0,bx1,by1,_=boxof(st,H//3); BW,BH=bx1-bx0+1,by1-by0+1; BCX,BCY=(bx0+bx1)/2,(by0+by1)/2
+_bm=bluemask(st); _bm[:by0]=False; _bm[by1+1:]=False; _bm[:,:bx0]=False; _bm[:,bx1+1:]=False; BLUE=np.median(st[_bm].reshape(-1,3),axis=0)
+g=st.mean(2); tm=g<70; tm[:by0-8]=False; tm[by1+8:]=False; tm[:,:bx0-int(BW*0.12)]=False; tm[:,bx1+int(BW*0.12):]=False
+ys,xs=np.where(tm); tx0,ty0,tx1,ty1=xs.min(),ys.min(),xs.max(),ys.max(); INK=np.median(st[tm].reshape(-1,3),axis=0)
+BG=np.median(np.concatenate([st[by0:by1,max(0,bx0-60):bx0-40].reshape(-1,3),st[by0:by1,bx1+40:bx1+60].reshape(-1,3)]),axis=0)
+print('box',(bx0,by0,bx1,by1),'text',(tx0,ty0,tx1,ty1),'blue',BLUE,'ink',INK,'bg',BG)
+def ink(t,fs,wt):
+    im=Image.new('L',(int(fs*10),int(fs*3)),0); ImageDraw.Draw(im).text((fs,fs),t,font=font(fs,wt),fill=255); a=np.array(im)
+    ys,xs=np.where(a>60); return a,(xs.min(),ys.min(),xs.max(),ys.max())
+best=None
+for wt in (900,):
+    for k in range(80,500):
+        fs=k/2; _,(a,b,c,d)=ink('15%OFF',fs,wt); e=abs((c-a+1)-(tx1-tx0+1))
+        if best is None or e<best[0]: best=(e,wt,fs)
+_,WT,FS=best; print('font',WT,FS)
+# build new design layer at stable scale: RGBA canvas covering region
+f15=font(FS,WT); fk=font(FS*K,WT)
+L=Image.new('RGBA',(W,H),(0,0,0,0)); d=ImageDraw.Draw(L)
+_,(a0,b0,c0,d0)=ink('15%OFF',FS,WT)
+# measure on a scratch to align: draw '15%OFF' at origin o so ink matches old ink
+ox=tx0-(a0-FS); oy=ty0-(b0-FS)
+# baseline y = oy + ascent of f15
+asc15=f15.getmetrics()[0]; base=oy+asc15
+_,(ka,kb,kc,kd)=ink('追加',FS*K,WT); kw=kc-ka+1; gap=FS*0.06
+w15=c0-a0+1; grp=kw+gap+w15; gx0=(tx0+tx1)/2-grp/2
+x15=gx0+kw+gap-(a0-FS); xk=gx0-(ka-FS*K)
+asck=fk.getmetrics()[0]
+nb0=bx0-(tx0-gx0); nb1=bx1+((gx0+grp)-1-tx1)
+d.rectangle((nb0,by0,nb1,by1),fill=tuple(int(v) for v in BLUE)+(255,))
+d.text((x15,base-asc15),'15%OFF',font=f15,fill=tuple(int(v) for v in INK)+(255,))
+d.text((xk,base-asck),'追加',font=fk,fill=tuple(int(v) for v in INK)+(255,))
+NL=np.array(L).astype(np.float32)
+# region R
+ext=max(nb1-nb0,bx1-bx0)*0.6+20
+RY0=int(BCY-BH*0.5*1.25-12); RY1=int(BCY+BH*0.5*1.25+12); RXa=int(max(0,BCX-ext)); RXb=int(min(RX1,BCX+ext))
+print('new box',(nb0,nb1),'R',(RXa,RY0,RXb,RY1))
+def compose_new(scale):
+    """bg-filled region with new design scaled about box center"""
+    reg=np.empty((RY1-RY0,RXb-RXa,3),np.float32); reg[:]=BG
+    if scale<=0.01: return reg
+    lay=Image.fromarray(NL.astype(np.uint8),'RGBA').crop((RXa,RY0,RXb,RY1))
+    if abs(scale-1)>1e-3:
+        cx,cy=BCX-RXa,BCY-RY0; Wd,Hd=lay.size
+        lay=lay.transform((Wd,Hd),Image.AFFINE,(1/scale,0,cx-cx/scale,0,1/scale,cy-cy/scale),resample=Image.BICUBIC)
+    a=np.array(lay).astype(np.float32); al=a[:,:,3:]/255
+    return reg*(1-al)+a[:,:,:3]*al
+NEWR=compose_new(1.0); OLDR=st[RY0:RY1,RXa:RXb].astype(np.float32)
+Image.fromarray(np.clip(NEWR,0,255).astype(np.uint8)).save(out+'_newR.png')
+def hp(x): g=x.mean(2); return g-cv2.GaussianBlur(g,(0,0),3)
+HO=hp(OLDR); den=(HO*HO).sum()
+enc=subprocess.Popen(['ffmpeg','-y','-loglevel','error','-f','rawvideo','-pix_fmt','rgb24','-s',f'{W}x{H}','-r','30','-i','-','-c:v','libx264','-pix_fmt','yuv420p','-crf','16','-preset','medium','-movflags','+faststart',out],stdin=subprocess.PIPE)
+log=[]
+for i,fr in enumerate(frames(src,W,H)):
+    F=fr.astype(np.float32)
+    if 455<=i<STB:
+        b=boxof(fr,RY0)
+        if b is not None and b[1]>=RY0-5:
+            s=(b[2]-b[0]+1)/BW; F[RY0:RY1,RXa:RXb]=compose_new(s); log.append((i,'pop',round(float(s),3)))
+    elif STB<=i:
+        R=F[RY0:RY1,RXa:RXb]; dd=np.abs(R-OLDR).mean()
+        if dd<1.5: F[RY0:RY1,RXa:RXb]=NEWR; 
+        else:
+            a=float((hp(R)*HO).sum()/den); a=min(1,max(0,a))
+            if a>0.01: F[RY0:RY1,RXa:RXb]=R+a*(NEWR-OLDR); log.append((i,'xf',round(a,3),round(float(dd),1)))
+    enc.stdin.write(np.clip(F,0,255).astype(np.uint8).tobytes())
+enc.stdin.close(); enc.wait(); print(log)
