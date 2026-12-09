@@ -1,4 +1,4 @@
-# 4716 v11 audio (rev7: narration ends at "10초면 확인 끝!", music continues without sfx): fresh take of "10초면 확인 끝! 확인해 보세요!" over the second-pass instrumental
+# 4716 v11 audio (rev8: narration ends at "10초면 확인 끝!", music continues without sfx, level-matched + gentle fade-in): fresh take of "10초면 확인 끝! 확인해 보세요!" over the second-pass instrumental
 #  - phrase ends: the take stops dead after "끝!" (model inserts digital silence) -> 60 ms fade + faint 150 ms room tail
 #  - no limiter on the voice (the soft-clip of rev1 smeared "보세요"); voice level matched to the original line, BGM ducked
 #    -9 dB under the sfx hit at 31.0-31.3 s that landed right after "보세요" and sounded like an echo
@@ -57,7 +57,14 @@ pass   # rev5: no ducking (it only served the removed '보세요')
 #   4-stem split), so the bed from 30.08 s is replaced by a clean music section of the same track (inst2 20.27-24.70 s),
 #   beat-aligned (source beat 20.309 s -> target beat 30.122 s, period ~0.52 s), 60 ms crossfade, -2 dB, 0.8 s fade-out at the end.
 j = int(30.08 * sr); off = int((30.122 - 20.309) * sr); xf = int(0.06 * sr)
-src = i2[j - off - xf:j - off + (len(b2) - j)] * 10 ** (-2 / 20)
+src = i2[j - off - xf:j - off + (len(b2) - j)].copy()
+# rev8: level-match to the bed just before the junction (the S#10 bed is quiet; the borrowed section is ~10 dB hotter,
+#   which made the music jump up right after "끝!"), then a 1.2 s fade-in on top -> no sudden swell
+def rms(a): return np.sqrt((a ** 2).mean())
+pre = rms(b2[int(28.6 * sr):j]); post = rms(src[xf:xf + int(3.0 * sr)])
+src *= pre / post
+fi = int(1.2 * sr); g = np.concatenate([np.full(xf, 0.35), 0.35 + 0.65 * np.linspace(0, 1, fi) ** 2]); src[:xf + fi] *= g[:, None]   # starts -9 dB, rises over 1.2 s
+print('bed pre dB', round(20 * np.log10(pre), 1), 'borrowed dB', round(20 * np.log10(post), 1))
 new = b2.copy(); rr = np.linspace(0, 1, xf)[:, None]
 new[j - xf:j] = b2[j - xf:j] * (1 - rr) + src[:xf] * rr
 new[j:] = src[xf:xf + len(b2) - j]
