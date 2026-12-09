@@ -27,3 +27,4 @@ body{font-family:P;color:#1B1D22;letter-spacing:-0.03em;word-break:keep-all;posi
 .it .k{font-size:22px;font-weight:800;letter-spacing:-0.04em}
 .it .a{margin-top:2px;font-size:18px;color:#1F5EFF;font-weight:500}
 .foot{position:absolute;left:0;right:0;font-size:16px;color:#5E636C;text-align:center;font-weight:500}
+.sim{position:absolute;font-size:13px;line-height:1.4;color:#6B717C;font-weight:600;letter-spacing:-0.02em;z-index:4}
