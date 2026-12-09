@@ -3,7 +3,7 @@
   기획의도·부가설명은 첨부 PPT에만(슬라이드 노트 중복 X), 심의필 히스토리는 1페이지 노트에만
 usage: python3 build_dlpo.py <base_img_pptx> <out_dir>
 """
-import sys, os, copy
+import sys, os, copy, json
 from PIL import Image
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)) + '/..')
 from orig import *
@@ -33,10 +33,8 @@ AD = {
 CTA = '더 알아보기'
 SEG = 6  # 상세페이지 분할 수 (페이지당 3컬럼 × 2페이지)
 
-HIST = ('<심의필 히스토리>\n'
-        '문서번호 / 접수 날짜 / 심의완료 여부 / 준법심의필 / 준법심의 승인일자\n'
-        '손해보험협회 심의필\n\n'
-        '(신규 정규심의 건 · 기존 심의필 없음)')
+HIST = ('<심의필 히스토리>\n문서번호 : \x0b접수 날짜 :\n심의완료 여부 : \n준법심의필 :\n준법심의 승인일자 :\n\n'
+        '(신규 정규심의 건 · 기존 심의필 없음)')  # 12/09 사용자 수정본 그대로
 
 
 def sq1080(k):
@@ -96,47 +94,50 @@ def fill_enl(s, n, k):
     tb(s, 0.15, 0.97, 8.6, 0.3, f'소재명: {a["nm"]} 정방형 단컷 (단일 이미지 · 1080 x 1080)', size=11, bold=True)
     set_blob(s, find(s, 'Picture 37'), sq1080(k))
     set_text(find(s, 'TextBox 38'), f'{a["nm"].split(" · ")[0]} 정방형 · 1080 x 1080')
-    lb = find(s, startswith='협회심의 대상')
-    set_text(lb, [[('협회심의 대상', {'bold': True, 'size': 12})], [(f'{a["nm"].split(" · ")[0]} 정방형 · 이미지 내 협회 심의필 기재', {'size': 9.5})]])
+    for sh in list(s.shapes):
+        if sh.name in ('Rectangle 39',) or sh.shape_type == 9 or (sh.has_text_frame and '협회심의 대상' in sh.text_frame.text):
+            remove(sh)
+
+
+CUTS = json.load(open(os.path.dirname(os.path.abspath(__file__)) + '/../cuts.json'))
 
 
 def lp_pages(n, k):
+    """상세페이지를 섹션/내용 블록 경계(cuts.json, CSS px)로 나눠 2단 배치 → 텍스트 가독성 우선"""
+    im = Image.open(AD[k]['lp']).convert('RGB')
+    W0, H0 = im.size
+    sc = W0 / 800
     pages = []
-    sg, (W0, H0) = segs(k)
-    per = 3
-    for pg in range(SEG // per):
+    for gi, g in enumerate(CUTS[k]['groups']):  # 1장 = 1섹션(긴 섹션은 내용 블록 경계에서 2단 분할)
+        grp = []
+        for j, (a, b) in enumerate(g):
+            f = W + f'{k}_sec{gi + 1}_{j + 1}.jpg'
+            im.crop((0, round(a * sc), W0, min(H0, round(b * sc)))).save(f, quality=90)
+            grp.append((f, b - a))
         s = dup_slide(p, ENL)
-        for nm in ('Picture 37', 'TextBox 38', 'Rectangle 39'):
-            remove(find(s, nm))
         for sh in list(s.shapes):
-            if sh.has_text_frame and sh.text_frame.text.startswith('협회심의 대상') and sh.name != 'Rectangle 44':
-                if not sh.text_frame.text.startswith('■'):
-                    remove(sh)
-            if sh.shape_type == 9:
+            if sh.name in ('Picture 37', 'TextBox 38', 'Rectangle 39', '상단 박스') or sh.shape_type == 9 or (
+                    sh.has_text_frame and (sh.text_frame.text.startswith('소재명') or '협회심의 대상' in sh.text_frame.text)):
                 remove(sh)
-        remove(find(s, '상단 박스'))
-        tb(s, 0.15, 0.97, 8.6, 0.3, f'소재명: {AD[k]["nm"]} 상세페이지 롱폼 (단일 이미지 {W0} x {H0} · 위→아래 순서로 나누어 기재)',
+        tb(s, 0.15, 0.97, 9.5, 0.3, f'소재명: {AD[k]["nm"]} 상세페이지 롱폼 (단일 이미지 {W0} x {H0} · 위→아래 순서로 내용 단위 구분 배치)',
            size=11, bold=True)
-        top, hmax = 1.5, 5.6
-        cw = hmax * sg[0][1] / sg[0][2]
-        gap = 0.32
-        x0 = (13.333 - (3 * cw + 2 * gap)) / 2
-        for j in range(per):
-            i = pg * per + j
-            f, w, h = sg[i]
-            x = x0 + j * (cw + gap)
-            ch = cw * h / w
-            s.shapes.add_picture(f, Inches(x), Inches(top), Inches(cw), Inches(ch))
-            frame(s, x, top, cw, ch, 'kyo', pad=0.03, lw=2.25)
-        tb(s, 0.35, 7.2, 12.6, 0.28,
-           [[('협회심의 대상', {'bold': True, 'color': RED}),
-             (f'  상세페이지 {k} 이미지 전체 · 하단 유의사항 내 협회 심의필 기재' if pg == SEG // per - 1 else f'  상세페이지 {k} 이미지 전체 · 다음 장에 이어짐', {'color': GRAY})]],
-           size=10.5)
+        top, hmax, wmax, gap = 1.45, 5.85, 5.9, 0.45
+        dims = []
+        for f, hc in grp:
+            w = min(wmax, hmax * 800 / hc)
+            dims.append((f, w, w * hc / 800))
+        tot = sum(d[1] for d in dims) + gap * (len(dims) - 1)
+        x = (13.333 - tot) / 2
+        for f, w, h in dims:
+            s.shapes.add_picture(f, Inches(x), Inches(top), Inches(w), Inches(h))
+            fr = frame(s, x, top, w, h, 'ref', pad=0.0, lw=0.75)
+            fr.line.dash_style = None; fr.line.color.rgb = RGBColor(0xC8, 0xC8, 0xC8)
+            x += w + gap
         pages.append(s)
     return pages
 
 
-for nm in ('Rectangle 43',):  # 준법심의 범례(텍스트·CTA) 삭제: DLPO는 문구 없이 이미지만 접수
+for nm in ('Rectangle 43', 'Rectangle 44'):  # 준법/협회 범례 삭제: DLPO는 이미지만 접수, 영역 표기 없음
     sh = find(ENL, nm)
     if sh is not None: remove(sh)
 ENL_B = dup_slide(p, ENL)
