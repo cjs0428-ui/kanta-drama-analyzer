@@ -119,7 +119,7 @@ def label(txt):
     f=font(40*SC,700); bb=f.getbbox(txt); tw=bb[2]-bb[0]; th=int(56*SC); pw=int(tw+44*SC)
     im=rr(pw,th,th//2,(0,0,0,120)); d=ImageDraw.Draw(im); d.text(((pw-tw)/2-bb[0],(th-(bb[3]-bb[1]))/2-bb[1]),txt,font=f,fill=(255,255,255,255)); return im
 LB,LA=label('Before'),label('After')
-LBX,LBY={'916':(64,300),'11':(48,48),'169':(56,52)}[FMT]
+LBX,LBY={'916':(64,300),'11':(48,118),'169':(56,112)}[FMT]
 def shadow(im,rad=14,off=6,a=70):
     w,h=im.size; p=rad*2; S=Image.new('RGBA',(w+2*p,h+2*p+off),(0,0,0,0))
     al=im.split()[3].point(lambda v:v*a//255); sh=Image.new('RGBA',im.size,(0,0,0,255)); sh.putalpha(al)
@@ -166,12 +166,122 @@ def paste(base,im,cx,cy,sc=1.0,op=1.0):
     if abs(sc-1)>1e-3: im=im.resize((max(1,int(im.width*sc)),max(1,int(im.height*sc))),Image.LANCZOS)
     if op<0.999: a=im.split()[3].point(lambda v:int(v*op)); im=im.copy(); im.putalpha(a)
     base.alpha_composite(im,(int(round(cx-im.width/2)),int(round(cy-im.height/2))))
+
+# ================= year-end template =================
+TPL=os.environ.get('TPL','1')=='1'
+U=(W/1080) if FMT!='169' else (H/1080)
+HB={'916':220,'11':112,'169':104}[FMT]*(1 if FMT=='916' else 1)   # header band height (px)
+HB=int(HB*(W/1080 if FMT!='169' else 1)); MG=int({'916':22,'11':20,'169':20}[FMT])
+GREEN=(16,58,44); GREEN2=(10,40,30); GOLD=(214,178,96); RED=(196,42,52)
+def snowflake(d,cx,cy,r,col,w):
+    for k in range(6):
+        a=math.pi/3*k; x2,y2=cx+r*math.cos(a),cy+r*math.sin(a); d.line([(cx,cy),(x2,y2)],fill=col,width=w)
+        for f in (0.55,):
+            bx,by=cx+r*f*math.cos(a),cy+r*f*math.sin(a)
+            for s_ in (-1,1):
+                b=a+s_*0.75; d.line([(bx,by),(bx+r*0.32*math.cos(b),by+r*0.32*math.sin(b))],fill=col,width=w)
+def build_frame():
+    ss=2; im=Image.new('RGBA',(W*ss,H*ss),(0,0,0,0))
+    # band gradient
+    g=np.zeros((H*ss,W*ss,4),np.uint8); yy_=np.linspace(0,1,H*ss)[:,None]
+    for c in range(3): g[...,c]=(GREEN[c]*(1-0.35*yy_)+GREEN2[c]*0.35*yy_).astype(np.uint8)
+    g[...,3]=255; band=Image.fromarray(g,'RGBA')
+    pat=Image.new('RGBA',(W*ss,H*ss),(0,0,0,0)); d=ImageDraw.Draw(pat); rs=np.random.RandomState(11)
+    step=int(70*U*ss)
+    for yy in range(-step,HB*ss+step,step):
+        for xx in range(-step,W*ss+step,step):
+            ox=(step//2 if (yy//step)%2 else 0)
+            snowflake(d,xx+ox,yy,int(13*U*ss),(255,255,255,26),max(1,int(1.4*U*ss)))
+    band.alpha_composite(pat)
+    mask=Image.new('L',(W*ss,H*ss),255); md=ImageDraw.Draw(mask)
+    md.rounded_rectangle((MG*ss,HB*ss,(W-MG)*ss,(H-MG)*ss),int(34*U*ss),fill=0)
+    im.paste(band,(0,0),mask)
+    d=ImageDraw.Draw(im)
+    d.rounded_rectangle((MG*ss,HB*ss,(W-MG)*ss,(H-MG)*ss),int(34*U*ss),outline=GOLD+(255,),width=max(2,int(2.5*U*ss)))
+    d.line([(0,int(HB*0.18)*ss),(W*ss,int(HB*0.18)*ss)],fill=GOLD+(120,),width=max(1,int(1.2*U*ss)))
+    for cx in (int(44*U),W-int(44*U)):
+        snowflake(d,cx*ss,int(HB*0.40)*ss,int(22*U*ss),GOLD+(235,),max(2,int(2.6*U*ss)))
+    return im.resize((W,H),Image.LANCZOS)
+FRAME=build_frame() if TPL else None
+# garland: catenary sags between anchors along the header bottom
+NSAG={'916':3,'11':3,'169':5}[FMT]
+def gy(x):
+    seg=W/NSAG; u=(x%seg)/seg; return HB*0.30+ (HB*0.62)*math.sin(math.pi*u)*0.95
+XS=np.linspace(-8,W+8,400); YS=np.array([gy(x) for x in XS])
+BULB_COL=[(255,214,150),(255,184,72),(236,70,64),(255,214,150),(120,210,140)]
+nb=int(W/(58*U)); BX=np.linspace(W/nb/2,W-W/nb/2,nb); BY=np.array([gy(x) for x in BX])
+rsb=np.random.RandomState(5); BPH=rsb.rand(nb)*6.28; BSP=1.2+rsb.rand(nb)*1.8
+def glow_sprite(col,r):
+    n=int(r*4); yy_,xx_=np.mgrid[-n:n+1,-n:n+1]; d_=np.sqrt(xx_**2+yy_**2)/r
+    a=np.clip(np.exp(-d_**2*0.9)*0.85,0,1); img=np.zeros((2*n+1,2*n+1,4),np.uint8)
+    img[...,:3]=col; img[...,3]=(a*255).astype(np.uint8); return Image.fromarray(img,'RGBA')
+GLOWS=[glow_sprite(c,13*U) for c in BULB_COL]
+def bulb_sprite(col,on):
+    ss=4; r=int(10*U); im=Image.new('RGBA',(2*r*ss,int(3*r)*ss),(0,0,0,0)); d=ImageDraw.Draw(im)
+    d.rectangle((int(r*0.6)*ss,0,int(r*1.4)*ss,int(r*0.7)*ss),fill=(60,60,55,255))
+    c=col if on else tuple(int(v*0.28) for v in col)
+    d.ellipse((0,int(r*0.55)*ss,2*r*ss-1,int(2.9*r)*ss-1),fill=c+(255,))
+    if on: d.ellipse((int(r*0.5)*ss,int(r*1.0)*ss,int(r*1.0)*ss,int(r*1.7)*ss),fill=(255,255,240,190))
+    return im.resize((2*r,int(3*r)),Image.LANCZOS)
+BON=[bulb_sprite(c,True) for c in BULB_COL]; BOFF=[bulb_sprite(c,False) for c in BULB_COL]
+def ornament(col,r):
+    ss=4; R=int(r); im=Image.new('RGBA',(2*R*ss,int(2.5*R)*ss),(0,0,0,0)); d=ImageDraw.Draw(im)
+    d.rectangle((int(R*0.72)*ss,0,int(R*1.28)*ss,int(R*0.42)*ss),fill=GOLD+(255,))
+    cy=int(R*1.45)*ss; 
+    for k in range(18,0,-1):   # radial shading
+        f=k/18; cc=tuple(int(v*(0.55+0.45*(1-f))) for v in col)
+        rr=int(R*f*ss); ox=int(-R*0.18*(1-f)*ss); d.ellipse((R*ss-rr+ox,cy-rr+ox,R*ss+rr+ox,cy+rr+ox),fill=cc+(255,))
+    d.ellipse((int(R*0.55)*ss,int(R*0.85)*ss,int(R*0.85)*ss,int(R*1.15)*ss),fill=(255,255,255,170))
+    return im.resize((2*R,int(2.5*R)),Image.LANCZOS)
+ORN_DEF={'916':[(0.30,1.35,RED,44),(0.46,0.80,GOLD,32),(0.79,1.15,RED,40),(0.93,0.62,GOLD,28)],
+         '11':[(0.33,0.95,RED,34),(0.46,0.60,GOLD,26),(0.80,0.55,GOLD,24),(0.93,0.85,RED,30)],
+         '169':[(0.19,0.95,RED,30),(0.28,0.60,GOLD,24),(0.45,0.85,RED,28),(0.65,0.55,GOLD,22)]}[FMT]
+ORNS=[(fx*W,gy(fx*W),HB*ln,ornament(c,r*U),1.2+0.4*k,k*1.3) for k,(fx,ln,c,r) in enumerate(ORN_DEF)]
+rss=np.random.RandomState(9); NS={'916':190,'11':140,'169':210}[FMT]
+SX=rss.rand(NS)*W; SY0=rss.rand(NS)*H; SR=(1.2+rss.rand(NS)**2*3.6)*U; SV=(35+rss.rand(NS)*70)*U*(0.6+SR/(4.8*U)); SPH=rss.rand(NS)*6.28; SA=0.45+rss.rand(NS)*0.5
+DOTS={}
+def dot_s(r):
+    k=round(r*2)/2
+    if k not in DOTS:
+        n=int(k*3)+2; yy_,xx_=np.mgrid[-n:n+1,-n:n+1]; d_=np.sqrt(xx_**2+yy_**2)
+        a=np.clip((k-d_)/max(1,k*0.6)+0.5,0,1); im=np.zeros((2*n+1,2*n+1,4),np.uint8); im[...,:3]=255; im[...,3]=(a*255).astype(np.uint8)
+        DOTS[k]=Image.fromarray(im,'RGBA')
+    return DOTS[k]
+def draw_tpl(base,t):
+    on=t>=T_ON
+    # snow behind frame (over video)
+    for k in range(NS):
+        y=(SY0[k]+SV[k]*t)%(H+20)-10; x=SX[k]+math.sin(t*0.9+SPH[k])*14*U
+        a=SA[k]*(0.55 if y>HB else 1.0)
+        sp=dot_s(SR[k]); 
+        if a<0.999: sp=sp.copy(); sp.putalpha(sp.split()[3].point(lambda v,a=a:int(v*a)))
+        base.alpha_composite(sp,(int(x-sp.width/2),int(y-sp.height/2)))
+    base.alpha_composite(FRAME)
+    # ornaments (swing)
+    for (ax,ay,ln,spr,fr,ph) in ORNS:
+        ang=math.sin(t*fr+ph)*4.5
+        L=ln; tipx=ax+L*math.sin(math.radians(ang)); tipy=ay+L*math.cos(math.radians(ang))
+        d=ImageDraw.Draw(base); d.line([(ax,ay),(tipx,tipy)],fill=GOLD+(230,),width=max(1,int(1.6*U)))
+        r_=spr.rotate(-ang,resample=Image.BICUBIC,expand=True)
+        base.alpha_composite(r_,(int(tipx-r_.width/2),int(tipy-r_.height*0.08)))
+    # garland wire + bulbs
+    d=ImageDraw.Draw(base); pts=list(zip(XS,YS)); d.line(pts,fill=(30,44,34,255),width=max(3,int(3.4*U)),joint='curve')
+    pw=(ease((t-T_ON)/0.12)) if on else 0.0
+    for k,(x,y) in enumerate(zip(BX,BY)):
+        ci=k%len(BULB_COL)
+        if on:
+            tw=0.72+0.28*math.sin(t*BSP[k]+BPH[k]); a=pw*tw
+            g=GLOWS[ci]; gg=g.copy(); gg.putalpha(g.split()[3].point(lambda v,a=a:int(v*a)))
+            base.alpha_composite(gg,(int(x-g.width/2),int(y+5*U-g.height/2)))
+        b=BON[ci] if (on and pw>0.5) else BOFF[ci]
+        base.alpha_composite(b,(int(x-b.width/2),int(y-2*U)))
 T_TAP=T_ON-0.3; T_DOT=T_ON+1.0; T_CARD=T_ON+1.25; T_CTA=T_ON+2.6; T_PRESS=T_CTA+1.3
 def frame(i):
     t=i/FPS
     img=bg(t)*VIG
     fi=ease(t/0.35); img=img*fi
     base=Image.fromarray(np.clip(img,0,255).astype(np.uint8)[:,:,::-1]).convert('RGBA')
+    if TPL: draw_tpl(base,t)
     if os.environ.get('NOUI'): return base.convert('RGB')
     lx,ly=xs[i],ys[i]
     if t<T_ON+0.15:

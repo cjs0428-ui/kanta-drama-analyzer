@@ -53,11 +53,24 @@ for bar in range(4):
 for beat,f in mel:
     add(bgm,mbox(f),t0+beat*b,0.16)
     add(bgm,mbox(f*2,0.6),t0+beat*b+0.004,0.03)
-# soft shaker on off-beats (sleigh-ish, very quiet)
-n=rs.randn(int(SR*0.09)); sh=np.diff(np.concatenate([[0],n]))*np.exp(-tt(0.09)*40)
+# sleigh bells (jingle) on 8ths, accented on beats 2 & 4
+def jingle(seed,d=0.16,n=7):
+    r=np.random.RandomState(seed); t=tt(d); out=np.zeros(len(t))
+    for j in range(n):
+        f=r.uniform(4200,9800); off=int(r.uniform(0,0.018)*SR); dec=r.uniform(28,60)
+        x=np.sin(2*np.pi*f*t+r.rand()*6)*np.exp(-t*dec)*r.uniform(0.4,1)
+        out[off:]+=x[:len(t)-off]
+    nn=r.randn(len(t)); hp=np.diff(np.concatenate([[0],nn]))
+    return out*0.6+hp*np.exp(-t*45)*0.35
 k=0
-while t0+(k+0.5)*b<DUR-0.4:
-    add(bgm,sh,t0+(k+0.5)*b,0.05); k+=1
+while t0+k*b/2<DUR-0.3:
+    acc=1.0 if k%4==2 else (0.7 if k%2==0 else 0.45)
+    add(bgm,jingle(100+k),t0+k*b/2,0.045*acc); k+=1
+# glockenspiel doubling the melody an octave up (festive sparkle)
+def glock(f,d=1.0):
+    t=tt(d); return sum(a*np.sin(2*np.pi*f*m*t)*np.exp(-t*(3.0+m*1.5)) for m,a in ((1,1),(2.76,0.3),(5.4,0.1)))
+for beat,f in mel:
+    add(bgm,glock(f*2),t0+beat*b+0.006,0.045)
 fade=np.ones(NS); a=int(SR*9.2); fade[a:]=np.linspace(1,0,NS-a); bgm*=fade; sfx*=np.where(np.arange(NS)>a,fade,1)
 mix=bgm+sfx; g=0.89/np.max(np.abs(mix))
 def wr(p,x):
