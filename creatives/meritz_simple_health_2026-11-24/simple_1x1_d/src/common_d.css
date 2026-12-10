@@ -1,0 +1,7 @@
+.brand{font-size:24px}.brand b{font-size:29px}
+.badge{font-size:27px;margin-top:12px}
+.h1{font-size:56px;margin-top:8px}.h2{font-size:56px}
+.req{position:absolute;left:24px;right:24px;bottom:40px;display:flex;gap:12px;align-items:center;z-index:4}
+.req img{width:84px;flex:none}
+.req p{font-size:19px;line-height:1.4;color:#4A4F58;font-weight:600;letter-spacing:-0.04em}
+.sim{left:24px;bottom:12px;font-size:16px}
