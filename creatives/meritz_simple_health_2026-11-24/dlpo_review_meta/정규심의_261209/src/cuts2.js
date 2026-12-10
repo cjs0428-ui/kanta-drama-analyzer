@@ -7,7 +7,7 @@ const { chromium } = require('playwright'); const path = require('path'); const 
     const r = await p.evaluate(() => {
       const secs=[...document.querySelectorAll('body > *')].map(e=>Math.round(e.getBoundingClientRect().top));
       const kids=[];
-      for (const s of document.querySelectorAll('body > *')) { const c=[...s.children]; for(let i=1;i<c.length;i++){const a=c[i-1].getBoundingClientRect(),bb=c[i].getBoundingClientRect(); if(bb.top>=a.bottom && !c[i-1].classList.contains('eyebrow')) kids.push(Math.round((a.bottom+bb.top)/2));} }
+      for (const s of document.querySelectorAll('body > *')) { const c=[...s.children]; for(let i=1;i<c.length;i++){const a=c[i-1].getBoundingClientRect(),bb=c[i].getBoundingClientRect(); if(bb.top>=a.bottom && !c[i-1].classList.contains('eyebrow') && c[i-1].tagName!=='H2') kids.push(Math.round((a.bottom+bb.top)/2));} }
       return {secs,kids,H:document.documentElement.scrollHeight};
     });
     const cand=[...new Set([...r.kids,...r.secs.filter(x=>x>84)])].sort((a,b)=>a-b);

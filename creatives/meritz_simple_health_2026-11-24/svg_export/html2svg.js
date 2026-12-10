@@ -1,7 +1,7 @@
 // HTML 소재 -> SVG (배경/이미지 래스터 레이어 + 편집 가능한 텍스트 레이어)
 const { chromium } = require('playwright'); const path = require('path'); const fs = require('fs');
 (async () => {
-  const [src, out, mode] = process.argv.slice(2); // mode: sq | long
+  const [src, out, mode, outW] = process.argv.slice(2); const K = (+outW || 1600) / 800; // mode: sq | long
   const b = await chromium.launch();
   const p = await b.newPage({ viewport: { width: 800, height: 800 }, deviceScaleFactor: 2 });
   await p.goto('file://' + path.resolve(src)); await p.evaluate(() => document.fonts.ready); await p.waitForTimeout(800);
@@ -42,12 +42,12 @@ const { chromium } = require('playwright'); const path = require('path'); const 
   await b.close();
   const esc = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
   const mime = mode === 'sq' ? 'image/png' : 'image/jpeg';
-  let svg = `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="${W * 2}" height="${H * 2}" viewBox="0 0 ${W * 2} ${H * 2}">\n`;
-  svg += `<g id="배경_이미지"><image x="0" y="0" width="${W * 2}" height="${H * 2}" xlink:href="data:${mime};base64,${buf.toString('base64')}"/></g>\n<g id="텍스트">\n`;
+  let svg = `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="${Math.round(W * K)}" height="${Math.round(H * K)}" viewBox="0 0 ${W * K} ${H * K}">\n`;
+  svg += `<g id="배경_이미지"><image x="0" y="0" width="${W * K}" height="${H * K}" xlink:href="data:${mime};base64,${buf.toString('base64')}"/></g>\n<g id="텍스트">\n`;
   for (const o of texts) {
     const s = o.s.trimStart(); if (!s) continue;
     const fam = o.fam === 'Arial Black' ? "'Arial Black', Pretendard, sans-serif" : "Pretendard, 'Pretendard Variable', sans-serif";
-    svg += `<text x="${(o.x * 2).toFixed(1)}" y="${(o.base * 2).toFixed(1)}" font-family="${fam}" font-size="${(o.fs * 2).toFixed(1)}" font-weight="${o.fw}" fill="${o.fill}"${o.ls ? ` letter-spacing="${(o.ls * 2).toFixed(2)}"` : ''}${o.op < 0.999 ? ` opacity="${o.op.toFixed(2)}"` : ''} xml:space="preserve">${esc(s)}</text>\n`;
+    svg += `<text x="${(o.x * K).toFixed(1)}" y="${(o.base * K).toFixed(1)}" font-family="${fam}" font-size="${(o.fs * K).toFixed(1)}" font-weight="${o.fw}" fill="${o.fill}"${o.ls ? ` letter-spacing="${(o.ls * K).toFixed(2)}"` : ''}${o.op < 0.999 ? ` opacity="${o.op.toFixed(2)}"` : ''} xml:space="preserve">${esc(s)}</text>\n`;
   }
   svg += '</g>\n</svg>\n';
   fs.writeFileSync(out, svg); console.log(out, texts.length, 'text lines', (svg.length / 1e6).toFixed(1) + 'MB');
