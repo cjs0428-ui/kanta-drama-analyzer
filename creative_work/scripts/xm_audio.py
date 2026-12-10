@@ -1,4 +1,4 @@
-import numpy as np, wave, sys
+import numpy as np, wave, sys, os
 SR=44100; DUR=10.1; NS=int(SR*DUR); rs=np.random.RandomState(3)
 T_ON=float(sys.argv[4]) if len(sys.argv)>4 else 1.95; T_DOT=T_ON+1.0; T_CARD=T_ON+1.25; T_CTA=float(sys.argv[5]) if len(sys.argv)>5 else 5.3; T_PRESS=T_CTA+1.3
 def z(): return np.zeros(NS)
@@ -65,7 +65,7 @@ def jingle(seed,d=0.16,n=7):
 k=0
 while t0+k*b/2<DUR-0.3:
     acc=1.0 if k%4==2 else (0.7 if k%2==0 else 0.45)
-    add(bgm,jingle(100+k),t0+k*b/2,0.045*acc); k+=1
+    add(bgm,jingle(100+k),t0+k*b/2,0.045*acc*float(os.environ.get("JINGLE","1"))); k+=1
 # glockenspiel doubling the melody an octave up (festive sparkle)
 def glock(f,d=1.0):
     t=tt(d); return sum(a*np.sin(2*np.pi*f*m*t)*np.exp(-t*(3.0+m*1.5)) for m,a in ((1,1),(2.76,0.3),(5.4,0.1)))

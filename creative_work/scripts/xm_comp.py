@@ -115,44 +115,87 @@ VIG=(1-0.22*np.clip(((xx-W/2)/(W*0.75))**2+((yy-H/2)/(H*0.75))**2,0,1))[...,None
 SC={'916':1.0,'11':0.82,'169':0.82}[FMT]; CS=1.15
 def rr(w,h,r,fill,ss=2):
     im=Image.new('RGBA',(w*ss,h*ss),(0,0,0,0)); ImageDraw.Draw(im).rounded_rectangle((0,0,w*ss-1,h*ss-1),r*ss,fill=fill); return im.resize((w,h),Image.LANCZOS)
-def label(txt):
-    f=font(40*SC,700); bb=f.getbbox(txt); tw=bb[2]-bb[0]; th=int(56*SC); pw=int(tw+44*SC)
-    im=rr(pw,th,th//2,(0,0,0,120)); d=ImageDraw.Draw(im); d.text(((pw-tw)/2-bb[0],(th-(bb[3]-bb[1]))/2-bb[1]),txt,font=f,fill=(255,255,255,255)); return im
-LB,LA=label('Before'),label('After')
+# ---- editorial year-end palette (ref: inap_xmas_callout) ----
+BURG=(142,42,42); TG1=(191,75,75); TG2=(145,9,9); TG3=(145,0,0)
+INK=(17,17,17); INK2=(51,51,51); GREY=(90,90,90); LINE=(226,220,214)
+def grad_img(w,h,grain=True,seed=3):
+    yy_,xx_=np.mgrid[0:h,0:w].astype(np.float32); u=np.clip(xx_/w*0.6+yy_/h*0.4,0,1)[...,None]
+    c1,c2,c3=[np.array(c,np.float32) for c in (TG1,TG2,TG3)]
+    c=np.where(u<0.52,c1+(c2-c1)*(u/0.52),c2+(c3-c2)*((u-0.52)/0.48))
+    if grain:
+        r=np.random.RandomState(seed); n=r.normal(0,1,(h,w)).astype(np.float32)
+        sp=(r.rand(h,w)>0.985).astype(np.float32)*r.uniform(20,60,(h,w)).astype(np.float32)
+        c=c+(n*7+sp)[...,None]
+    im=np.zeros((h,w,4),np.uint8); im[...,:3]=np.clip(c,0,255).astype(np.uint8); im[...,3]=255
+    return Image.fromarray(im,'RGBA')
+def label(txt,hot=False):
+    f=font(36*SC,700); bb=f.getbbox(txt); tw=bb[2]-bb[0]; th=int(58*SC); pw=int(tw+48*SC); r=int(5*SC)
+    mk=rr(pw,th,r,(255,255,255,255)).split()[3]
+    if hot: im=grad_img(pw,th,True,11); im.putalpha(mk); col=(255,255,255,255)
+    else:
+        im=Image.new('RGBA',(pw,th),(0,0,0,0)); im.alpha_composite(rr(pw,th,r,LINE+(255,)))
+        im.alpha_composite(rr(pw-4,th-4,max(1,r-2),(252,250,247,255)),(2,2)); col=INK2+(255,)
+    d=ImageDraw.Draw(im); d.text(((pw-tw)/2-bb[0],(th-(bb[3]-bb[1]))/2-bb[1]),txt,font=f,fill=col)
+    return shadow(im,int(10*SC),int(4*SC),55)[0]
 LBX,LBY={'916':(64,300),'11':(48,118),'169':(56,112)}[FMT]
-def shadow(im,rad=14,off=6,a=70):
+def shadow(im,rad=14,off=6,a=70,col=(70,46,30)):
     w,h=im.size; p=rad*2; S=Image.new('RGBA',(w+2*p,h+2*p+off),(0,0,0,0))
-    al=im.split()[3].point(lambda v:v*a//255); sh=Image.new('RGBA',im.size,(0,0,0,255)); sh.putalpha(al)
+    al=im.split()[3].point(lambda v:v*a//255); sh=Image.new('RGBA',im.size,col+(255,)); sh.putalpha(al)
     S.paste(sh,(p,p+off),sh); S=S.filter(ImageFilter.GaussianBlur(rad)); S.alpha_composite(im,(p,p)); return S,p
-# product card
+LB,LA=label('Before'),label('After',True)
+# product card - white editorial callout, burgundy-framed thumbnail
 def card():
-    s=SC*CS; th=int(132*s); pad=int(18*s); w=int(720*s); h=th+2*pad
-    im=rr(w,h,int(18*s),(255,255,255,250)); d=ImageDraw.Draw(im)
-    pt=Image.open(D+'dl/img/01.png').convert('RGB'); m=min(pt.size); pt=pt.crop(((pt.width-m)//2,(pt.height-m)//2,(pt.width+m)//2,(pt.height+m)//2)).resize((th,th),Image.LANCZOS)
-    mk=rr(th,th,int(12*s),(255,255,255,255)); im.paste(pt,(pad,pad),mk.split()[3])
-    x=pad+th+int(20*s); f1=font(25*s,500); f2=font(29*s,700); f3=font(36*s,800)
-    d.text((x,pad+int(4*s)),'【1月中発送予定】',font=f1,fill=(130,130,130,255))
-    d.text((x,pad+int(40*s)),'マッシュルーム ムードライト［7色］',font=f2,fill=(30,30,30,255))
-    d.text((x,pad+int(82*s)),'¥4,890',font=f3,fill=(20,20,20,255))
-    # chevron
-    cx=w-int(30*s); cy=h//2; L=int(10*s); d.line([(cx-L//2,cy-L),(cx+L//2,cy),(cx-L//2,cy+L)],fill=(150,150,150,255),width=max(2,int(3*s)),joint='curve')
-    return shadow(im,int(16*s),int(6*s),80)
+    s=SC*CS; th=int(128*s); pad=int(18*s); w=int(720*s); h=th+2*pad; r=int(5*s)
+    im=Image.new('RGBA',(w,h),(0,0,0,0)); im.alpha_composite(rr(w,h,r,LINE+(255,)))
+    im.alpha_composite(rr(w-4,h-4,max(1,r-2),(255,255,255,246)),(2,2)); d=ImageDraw.Draw(im)
+    fr=rr(th,th,int(6*s),BURG+(255,)); im.alpha_composite(fr,(pad,pad))
+    bw=max(2,int(2.2*s)); im.alpha_composite(rr(th-2*bw,th-2*bw,int(5*s),(255,255,255,255)),(pad+bw,pad+bw))
+    ins=int(7*s); tw_=th-2*ins
+    pt=Image.open(D+'dl/img/01.png').convert('RGB'); m=min(pt.size); pt=pt.crop(((pt.width-m)//2,(pt.height-m)//2,(pt.width+m)//2,(pt.height+m)//2)).resize((tw_,tw_),Image.LANCZOS)
+    im.paste(pt,(pad+ins,pad+ins),rr(tw_,tw_,int(3*s),(255,255,255,255)).split()[3])
+    x=pad+th+int(22*s); f1=font(24*s,500); f2=font(29*s,700); f3=font(36*s,800)
+    d.text((x,pad+int(6*s)),'【1月中発送予定】',font=f1,fill=GREY+(255,))
+    d.text((x,pad+int(40*s)),'マッシュルーム ムードライト［7色］',font=f2,fill=INK+(255,))
+    d.text((x,pad+int(80*s)),'¥4,890',font=f3,fill=BURG+(255,))
+    cx=w-int(30*s); cy=h//2; L=int(10*s); d.line([(cx-L//2,cy-L),(cx+L//2,cy),(cx-L//2,cy+L)],fill=(160,154,148,255),width=max(2,int(3*s)),joint='curve')
+    return shadow(im,int(14*s),int(8*s),60)
 CARD,CP=card()
 def dot():
-    r=int(26*SC); ss=4; im=Image.new('RGBA',(2*r*ss,2*r*ss),(0,0,0,0)); d=ImageDraw.Draw(im)
-    d.ellipse((0,0,2*r*ss-1,2*r*ss-1),fill=BLUE+(255,)); d.ellipse((3*ss,3*ss,2*r*ss-1-3*ss,2*r*ss-1-3*ss),outline=(255,255,255,255),width=int(3*ss))
-    L=int(r*0.5*ss); c=r*ss; w=int(4*ss)
-    d.rectangle((c-L,c-w//2,c+L,c+w//2),fill=(255,255,255,255)); d.rectangle((c-w//2,c-L,c+w//2,c+L),fill=(255,255,255,255))
-    return im.resize((2*r,2*r),Image.LANCZOS)
+    r=int(12*SC); ss=4; R=r+3; im=Image.new('RGBA',(2*R*ss,2*R*ss),(0,0,0,0)); d=ImageDraw.Draw(im)
+    d.ellipse(((R-r)*ss,(R-r)*ss,(R+r)*ss,(R+r)*ss),fill=(255,255,255,255),outline=(120,112,106,255),width=int(2.5*ss))
+    return im.resize((2*R,2*R),Image.LANCZOS)
 DOT=dot()
+# CTA - burgundy gradient ticket tag with punched hole + white string (ref motif)
 def cta():
-    s=SC*(1.0 if FMT!='169' else 0.95); w=int({'916':820,'11':760,'169':700}[FMT]*SC/ (1 if FMT=='916' else 0.82)*(0.82 if FMT!='916' else 1)); h=int(112*s)
-    im=rr(w,h,h//2,BLUE+(255,)); d=ImageDraw.Draw(im); f=font(42*s,800); txt='照明でムード演出'
-    bb=f.getbbox(txt); tw=bb[2]-bb[0]; gap=int(22*s); cw=int(14*s); tot=tw+gap+cw; x0=(w-tot)/2
-    d.text((x0-bb[0],(h-(bb[3]-bb[1]))/2-bb[1]),txt,font=f,fill=(255,255,255,255))
-    cx=x0+tw+gap+cw/2; cy=h/2; L=int(13*s); d.line([(cx-L*0.55,cy-L),(cx+L*0.45,cy),(cx-L*0.55,cy+L)],fill=(255,255,255,255),width=max(3,int(5*s)),joint='curve')
-    return shadow(im,int(18*s),int(8*s),90)
-CTA,CTP=cta()
+    s=SC*(1.0 if FMT!='169' else 0.95); w=int({'916':780,'11':640,'169':600}[FMT]*(1 if FMT=='916' else 1)*(SC if FMT=='916' else 1)); h=int(150*s)
+    if FMT!='916': w=int(w*SC/0.82*0.82)
+    hr=int(11*s); hx=w-int(34*s); hy=int(34*s)          # hole (top-right, like the ref tag)
+    up=int(110*s); side=int(70*s)                       # canvas room for the string loop
+    ss=3; Wc,Hc=w+side,h+up
+    tag=grad_img(w,h,True,5)
+    mk=Image.new('L',(w*ss,h*ss),0); md=ImageDraw.Draw(mk); md.rounded_rectangle((0,0,w*ss-1,h*ss-1),int(6*s)*ss,fill=255)
+    md.ellipse(((hx-hr)*ss,(hy-hr)*ss,(hx+hr)*ss,(hy+hr)*ss),fill=0); tag.putalpha(mk.resize((w,h),Image.LANCZOS)); ImageDraw.Draw(tag).ellipse((hx-hr-int(3*s),hy-hr-int(3*s),hx+hr+int(3*s),hy+hr+int(3*s)),outline=(110,0,0,255),width=max(1,int(2*s)))
+    d=ImageDraw.Draw(tag); f=font(46*s,800); txt='照明でムード演出'
+    bb=f.getbbox(txt); tw=bb[2]-bb[0]; gap=int(22*s); cw=int(14*s); tot=tw+gap+cw; x0=(w-tot)/2-int(8*s)
+    d.text((x0-bb[0],(h-(bb[3]-bb[1]))/2-bb[1]+int(4*s)),txt,font=f,fill=(255,255,255,255))
+    cx=x0+tw+gap+cw/2; cy=h/2+int(4*s); L=int(13*s); d.line([(cx-L*0.55,cy-L),(cx+L*0.45,cy),(cx-L*0.55,cy+L)],fill=(255,255,255,255),width=max(3,int(5*s)),joint='curve')
+    S_,p=shadow(tag,int(14*s),int(10*s),85,(90,30,20))
+    C=Image.new('RGBA',(S_.width+side,S_.height+up),(0,0,0,0)); C.alpha_composite(S_,(0,up))
+    # string: from hole up-right into a soft loop
+    ox,oy=p+hx,up+p+hy; Ls=Image.new('RGBA',(C.width*ss,C.height*ss),(0,0,0,0)); ld=ImageDraw.Draw(Ls)
+    def bz(P,n=60):
+        out=[]
+        for k in range(n+1):
+            t=k/n; x=(1-t)**3*P[0][0]+3*(1-t)**2*t*P[1][0]+3*(1-t)*t*t*P[2][0]+t**3*P[3][0]
+            y=(1-t)**3*P[0][1]+3*(1-t)**2*t*P[1][1]+3*(1-t)*t*t*P[2][1]+t**3*P[3][1]; out.append((x*ss,y*ss))
+        return out
+    q=s*1.0
+    pts=bz([(ox,oy),(ox-46*q,oy-70*q),(ox+20*q,oy-118*q),(ox+30*q,oy-62*q)])+bz([(ox+30*q,oy-62*q),(ox+36*q,oy-30*q),(ox+10*q,oy-8*q),(ox,oy)])[1:]
+    md2=ImageDraw.Draw(Ls)
+    ld.line(pts,fill=(255,255,255,240),width=int(2.4*s*ss),joint='curve'); Ls=Ls.resize(C.size,Image.LANCZOS)
+    C.alpha_composite(Ls)
+    return C,(ox,oy),(p+w/2,up+p+h/2)   # sprite, pivot(hole), tag-body centre (sprite px)
+CTA,CPIV,COFF=cta()
 CTY={'916':1500,'11':930,'169':935}[FMT]
 def ring(r,a,wd=3):
     ss=2; R=int(r)+wd+2; im=Image.new('RGBA',(2*R*ss,2*R*ss),(0,0,0,0)); d=ImageDraw.Draw(im)
@@ -167,118 +210,38 @@ def paste(base,im,cx,cy,sc=1.0,op=1.0):
     if op<0.999: a=im.split()[3].point(lambda v:int(v*op)); im=im.copy(); im.putalpha(a)
     base.alpha_composite(im,(int(round(cx-im.width/2)),int(round(cy-im.height/2))))
 
-# ================= year-end template =================
+# ================= year-end template v5 (editorial / warm bokeh) =================
 TPL=os.environ.get('TPL','1')=='1'
 U=(W/1080) if FMT!='169' else (H/1080)
-HB={'916':220,'11':112,'169':104}[FMT]*(1 if FMT=='916' else 1)   # header band height (px)
-HB=int(HB*(W/1080 if FMT!='169' else 1)); MG=int({'916':22,'11':20,'169':20}[FMT])
-GREEN=(16,58,44); GREEN2=(10,40,30); GOLD=(214,178,96); RED=(196,42,52)
-def snowflake(d,cx,cy,r,col,w):
-    for k in range(6):
-        a=math.pi/3*k; x2,y2=cx+r*math.cos(a),cy+r*math.sin(a); d.line([(cx,cy),(x2,y2)],fill=col,width=w)
-        for f in (0.55,):
-            bx,by=cx+r*f*math.cos(a),cy+r*f*math.sin(a)
-            for s_ in (-1,1):
-                b=a+s_*0.75; d.line([(bx,by),(bx+r*0.32*math.cos(b),by+r*0.32*math.sin(b))],fill=col,width=w)
-def build_frame():
-    ss=2; im=Image.new('RGBA',(W*ss,H*ss),(0,0,0,0))
-    # band gradient
-    g=np.zeros((H*ss,W*ss,4),np.uint8); yy_=np.linspace(0,1,H*ss)[:,None]
-    for c in range(3): g[...,c]=(GREEN[c]*(1-0.35*yy_)+GREEN2[c]*0.35*yy_).astype(np.uint8)
-    g[...,3]=255; band=Image.fromarray(g,'RGBA')
-    pat=Image.new('RGBA',(W*ss,H*ss),(0,0,0,0)); d=ImageDraw.Draw(pat); rs=np.random.RandomState(11)
-    step=int(70*U*ss)
-    for yy in range(-step,HB*ss+step,step):
-        for xx in range(-step,W*ss+step,step):
-            ox=(step//2 if (yy//step)%2 else 0)
-            snowflake(d,xx+ox,yy,int(13*U*ss),(255,255,255,26),max(1,int(1.4*U*ss)))
-    band.alpha_composite(pat)
-    mask=Image.new('L',(W*ss,H*ss),255); md=ImageDraw.Draw(mask)
-    md.rounded_rectangle((MG*ss,HB*ss,(W-MG)*ss,(H-MG)*ss),int(34*U*ss),fill=0)
-    im.paste(band,(0,0),mask)
-    d=ImageDraw.Draw(im)
-    d.rounded_rectangle((MG*ss,HB*ss,(W-MG)*ss,(H-MG)*ss),int(34*U*ss),outline=GOLD+(255,),width=max(2,int(2.5*U*ss)))
-    d.line([(0,int(HB*0.18)*ss),(W*ss,int(HB*0.18)*ss)],fill=GOLD+(120,),width=max(1,int(1.2*U*ss)))
-    for cx in (int(44*U),W-int(44*U)):
-        snowflake(d,cx*ss,int(HB*0.40)*ss,int(22*U*ss),GOLD+(235,),max(2,int(2.6*U*ss)))
-    return im.resize((W,H),Image.LANCZOS)
-FRAME=build_frame() if TPL else None
-# garland: catenary sags between anchors along the header bottom
-NSAG={'916':3,'11':3,'169':5}[FMT]
-def gy(x):
-    seg=W/NSAG; u=(x%seg)/seg; return HB*0.30+ (HB*0.62)*math.sin(math.pi*u)*0.95
-XS=np.linspace(-8,W+8,400); YS=np.array([gy(x) for x in XS])
-BULB_COL=[(255,214,150),(255,184,72),(236,70,64),(255,214,150),(120,210,140)]
-nb=int(W/(58*U)); BX=np.linspace(W/nb/2,W-W/nb/2,nb); BY=np.array([gy(x) for x in BX])
-rsb=np.random.RandomState(5); BPH=rsb.rand(nb)*6.28; BSP=1.2+rsb.rand(nb)*1.8
-def glow_sprite(col,r):
-    n=int(r*4); yy_,xx_=np.mgrid[-n:n+1,-n:n+1]; d_=np.sqrt(xx_**2+yy_**2)/r
-    a=np.clip(np.exp(-d_**2*0.9)*0.85,0,1); img=np.zeros((2*n+1,2*n+1,4),np.uint8)
-    img[...,:3]=col; img[...,3]=(a*255).astype(np.uint8); return Image.fromarray(img,'RGBA')
-GLOWS=[glow_sprite(c,13*U) for c in BULB_COL]
-def bulb_sprite(col,on):
-    ss=4; r=int(10*U); im=Image.new('RGBA',(2*r*ss,int(3*r)*ss),(0,0,0,0)); d=ImageDraw.Draw(im)
-    d.rectangle((int(r*0.6)*ss,0,int(r*1.4)*ss,int(r*0.7)*ss),fill=(60,60,55,255))
-    c=col if on else tuple(int(v*0.28) for v in col)
-    d.ellipse((0,int(r*0.55)*ss,2*r*ss-1,int(2.9*r)*ss-1),fill=c+(255,))
-    if on: d.ellipse((int(r*0.5)*ss,int(r*1.0)*ss,int(r*1.0)*ss,int(r*1.7)*ss),fill=(255,255,240,190))
-    return im.resize((2*r,int(3*r)),Image.LANCZOS)
-BON=[bulb_sprite(c,True) for c in BULB_COL]; BOFF=[bulb_sprite(c,False) for c in BULB_COL]
-def ornament(col,r):
-    ss=4; R=int(r); im=Image.new('RGBA',(2*R*ss,int(2.5*R)*ss),(0,0,0,0)); d=ImageDraw.Draw(im)
-    d.rectangle((int(R*0.72)*ss,0,int(R*1.28)*ss,int(R*0.42)*ss),fill=GOLD+(255,))
-    cy=int(R*1.45)*ss; 
-    for k in range(18,0,-1):   # radial shading
-        f=k/18; cc=tuple(int(v*(0.55+0.45*(1-f))) for v in col)
-        rr=int(R*f*ss); ox=int(-R*0.18*(1-f)*ss); d.ellipse((R*ss-rr+ox,cy-rr+ox,R*ss+rr+ox,cy+rr+ox),fill=cc+(255,))
-    d.ellipse((int(R*0.55)*ss,int(R*0.85)*ss,int(R*0.85)*ss,int(R*1.15)*ss),fill=(255,255,255,170))
-    return im.resize((2*R,int(2.5*R)),Image.LANCZOS)
-ORN_DEF={'916':[(0.30,1.35,RED,44),(0.46,0.80,GOLD,32),(0.79,1.15,RED,40),(0.93,0.62,GOLD,28)],
-         '11':[(0.33,0.95,RED,34),(0.46,0.60,GOLD,26),(0.80,0.55,GOLD,24),(0.93,0.85,RED,30)],
-         '169':[(0.19,0.95,RED,30),(0.28,0.60,GOLD,24),(0.45,0.85,RED,28),(0.65,0.55,GOLD,22)]}[FMT]
-ORNS=[(fx*W,gy(fx*W),HB*ln,ornament(c,r*U),1.2+0.4*k,k*1.3) for k,(fx,ln,c,r) in enumerate(ORN_DEF)]
-rss=np.random.RandomState(9); NS={'916':190,'11':140,'169':210}[FMT]
-SX=rss.rand(NS)*W; SY0=rss.rand(NS)*H; SR=(1.2+rss.rand(NS)**2*3.6)*U; SV=(35+rss.rand(NS)*70)*U*(0.6+SR/(4.8*U)); SPH=rss.rand(NS)*6.28; SA=0.45+rss.rand(NS)*0.5
-DOTS={}
-def dot_s(r):
-    k=round(r*2)/2
-    if k not in DOTS:
-        n=int(k*3)+2; yy_,xx_=np.mgrid[-n:n+1,-n:n+1]; d_=np.sqrt(xx_**2+yy_**2)
-        a=np.clip((k-d_)/max(1,k*0.6)+0.5,0,1); im=np.zeros((2*n+1,2*n+1,4),np.uint8); im[...,:3]=255; im[...,3]=(a*255).astype(np.uint8)
-        DOTS[k]=Image.fromarray(im,'RGBA')
-    return DOTS[k]
-def draw_tpl(base,t):
-    on=t>=T_ON
-    # snow behind frame (over video)
-    for k in range(NS):
-        y=(SY0[k]+SV[k]*t)%(H+20)-10; x=SX[k]+math.sin(t*0.9+SPH[k])*14*U
-        a=SA[k]*(0.55 if y>HB else 1.0)
-        sp=dot_s(SR[k]); 
-        if a<0.999: sp=sp.copy(); sp.putalpha(sp.split()[3].point(lambda v,a=a:int(v*a)))
-        base.alpha_composite(sp,(int(x-sp.width/2),int(y-sp.height/2)))
-    base.alpha_composite(FRAME)
-    # ornaments (swing)
-    for (ax,ay,ln,spr,fr,ph) in ORNS:
-        ang=math.sin(t*fr+ph)*4.5
-        L=ln; tipx=ax+L*math.sin(math.radians(ang)); tipy=ay+L*math.cos(math.radians(ang))
-        d=ImageDraw.Draw(base); d.line([(ax,ay),(tipx,tipy)],fill=GOLD+(230,),width=max(1,int(1.6*U)))
-        r_=spr.rotate(-ang,resample=Image.BICUBIC,expand=True)
-        base.alpha_composite(r_,(int(tipx-r_.width/2),int(tipy-r_.height*0.08)))
-    # garland wire + bulbs
-    d=ImageDraw.Draw(base); pts=list(zip(XS,YS)); d.line(pts,fill=(30,44,34,255),width=max(3,int(3.4*U)),joint='curve')
-    pw=(ease((t-T_ON)/0.12)) if on else 0.0
-    for k,(x,y) in enumerate(zip(BX,BY)):
-        ci=k%len(BULB_COL)
-        if on:
-            tw=0.72+0.28*math.sin(t*BSP[k]+BPH[k]); a=pw*tw
-            g=GLOWS[ci]; gg=g.copy(); gg.putalpha(g.split()[3].point(lambda v,a=a:int(v*a)))
-            base.alpha_composite(gg,(int(x-g.width/2),int(y+5*U-g.height/2)))
-        b=BON[ci] if (on and pw>0.5) else BOFF[ci]
-        base.alpha_composite(b,(int(x-b.width/2),int(y-2*U)))
+rbk=np.random.RandomState(21); BOK=[]
+CORN={'916':[(0.04,0.06),(0.96,0.10),(0.02,0.80),(0.97,0.86)],'11':[(0.03,0.05),(0.97,0.08),(0.02,0.95),(0.98,0.93)],'169':[(0.03,0.06),(0.97,0.07),(0.02,0.94),(0.98,0.92)]}[FMT]
+for (cx_,cy_) in CORN:
+    for k in range(4):
+        x=cx_+(rbk.rand()-0.5)*0.22; y=cy_+(rbk.rand()-0.5)*0.12*(W/H if H>W else 1)*1.6
+        r=(34+rbk.rand()*60)*U; col=[(255,176,92),(255,196,120),(255,160,80),(255,212,150)][rbk.randint(4)]
+        BOK.append((x,y,r,col,0.30+rbk.rand()*0.25,rbk.rand()*6.28,0.5+rbk.rand()*0.8,(rbk.rand()-0.5)*8*U))
+def bok_sprite(r,col):
+    n=int(r*1.6)+3; yy_,xx_=np.mgrid[-n:n+1,-n:n+1].astype(np.float32); d_=np.sqrt(xx_**2+yy_**2)/r
+    a=1/(1+np.exp((d_-0.82)*9))                      # soft-edged disc, no hard rim
+    return a[...,None]*np.array(col[::-1],np.float32)[None,None,:]
+BSPR=[bok_sprite(b[2],b[3]) for b in BOK]
+def bokeh(img,t):
+    if t<T_ON: return img
+    pw=ease((t-T_ON)/0.25); L=np.zeros_like(img)
+    for (x,y,r,col,a,ph,fr,vx),sp in zip(BOK,BSPR):
+        al=pw*a*(0.75+0.25*math.sin(t*fr*2.2+ph)); cx=int(x*W+vx*(t-T_ON)); cy=int(y*H-6*U*(t-T_ON)); n=sp.shape[0]//2
+        x0,y0=cx-n,cy-n; x1,y1=x0+sp.shape[1],y0+sp.shape[0]
+        sx0,sy0=max(0,-x0),max(0,-y0); X0,Y0=max(0,x0),max(0,y0); X1,Y1=min(W,x1),min(H,y1)
+        if X1<=X0 or Y1<=Y0: continue
+        L[Y0:Y1,X0:X1]+=sp[sy0:sy0+Y1-Y0,sx0:sx0+X1-X0]*al
+    L=np.clip(L,0,255)
+    return 255-(255-img)*(255-L)/255.0      # screen
+def draw_tpl(base,t): pass
 T_TAP=T_ON-0.3; T_DOT=T_ON+1.0; T_CARD=T_ON+1.25; T_CTA=T_ON+2.6; T_PRESS=T_CTA+1.3
 def frame(i):
     t=i/FPS
     img=bg(t)*VIG
+    if TPL: img=bokeh(img,t)
     fi=ease(t/0.35); img=img*fi
     base=Image.fromarray(np.clip(img,0,255).astype(np.uint8)[:,:,::-1]).convert('RGBA')
     if TPL: draw_tpl(base,t)
@@ -294,24 +257,46 @@ def frame(i):
             v=(t-T_ON+0.05)/0.55; paste(base,ring((30+150*ease(v))*SC,1-v,3),lx,ly,1,1-ease(v))
     dx,dy=lx,ly
     if t>T_DOT:
-        u=(t-T_DOT)/0.35; paste(base,DOT,dx,dy,eob(u,2.2),min(1,u*3))
-        ph=((t-T_DOT)%1.6)/1.6
-        if t>T_DOT+0.3: paste(base,ring(26*SC*(1+1.0*ph),0.8,3),dx,dy,1,(1-ph)*0.8)
+        u=(t-T_DOT)/0.3; paste(base,DOT,dx,dy,eob(u,2.0),min(1,u*3))
+        ph=((t-T_DOT)%1.8)/1.8
+        if t>T_DOT+0.3: paste(base,ring(13*SC*(1+1.3*ph),0.8,2),dx,dy,1,(1-ph)*0.7)
+    cw,ch=CARD.size; vw,vh=cw-2*CP,ch-2*CP; mg=36*SC; G=118*SC
+    if dx>W*0.6: cx=dx-56*SC-vw/2
+    elif dx<W*0.4: cx=dx+56*SC+vw/2
+    else: cx=dx
+    cx=min(W-mg-vw/2,max(mg+vw/2,cx)); cy=dy-G-vh/2
+    if t>T_DOT+0.12:
+        if cx-vw/2+20*SC<=dx<=cx+vw/2-20*SC: P=[(dx,dy),(dx,cy+vh/2)]
+        else: ex=cx+vw/2 if dx>cx else cx-vw/2; P=[(dx,dy),(dx,cy),(ex,cy)]
+        seg=[math.dist(P[k],P[k+1]) for k in range(len(P)-1)]; Lt=sum(seg)*ease((t-T_DOT-0.12)/0.32); Q=[P[0]]
+        for k,sg in enumerate(seg):
+            if Lt<=0: break
+            f_=min(1,Lt/sg); Q.append((lerp(P[k][0],P[k+1][0],f_),lerp(P[k][1],P[k+1][1],f_))); Lt-=sg
+        lw=max(2,int(2.2*SC)); r0=DOT.width/2
+        ov=Image.new('RGBA',base.size,(0,0,0,0)); od=ImageDraw.Draw(ov)
+        if len(Q)>1: od.line([(int(q[0]),int(q[1])) for q in Q],fill=(248,244,238,235),width=lw,joint='curve')
+        od.ellipse((dx-r0,dy-r0,dx+r0,dy+r0),fill=(0,0,0,0)); base.alpha_composite(ov)
+        paste(base,DOT,dx,dy,1,1)
     if t>T_CARD:
-        u=(t-T_CARD)/0.45; cw,ch=CARD.size; vw,vh=cw-2*CP,ch-2*CP; mg=36*SC
-        if dx>W*0.6: cx=dx-40*SC-vw/2
-        elif dx<W*0.4: cx=dx+40*SC+vw/2
-        else: cx=dx
-        cx=min(W-mg-vw/2,max(mg+vw/2,cx)); cy=dy-46*SC-vh/2
-        cx+=0; cy+=CP*0  # sprite centre == visual centre (shadow pad symmetric except offset)
-        s=0.82+0.18*eob(u,1.6); ox=(dx-cx)*(1-s); oy=(dy-cy)*(1-s)
-        paste(base,CARD,cx+ox,cy+oy,s,min(1,u*2.2))
+        u=(t-T_CARD)/0.45; s=0.94+0.06*eob(u,1.6)
+        paste(base,CARD,cx,cy+(CP*0)+14*SC*(1-ease(u)),s,min(1,u*2.2))
     if t>T_CTA:
-        u=(t-T_CTA)/0.5; pr=1.0
+        u=(t-T_CTA)/0.55; pr=1.0
         if t>T_PRESS: v=(t-T_PRESS)/0.22; pr=1-0.05*math.sin(math.pi*min(1,v))
-        paste(base,CTA,W/2,CTY+60*SC*(1-eob(u,1.3)),pr,min(1,u*2.5))
+        # hang & settle: damped swing about the hole
+        ang=7.0*math.exp(-3.2*max(0,t-T_CTA))*math.cos(7.5*max(0,t-T_CTA))
+        spr=CTA
+        if abs(pr-1)>1e-3: spr=spr.resize((int(spr.width*pr),int(spr.height*pr)),Image.LANCZOS)
+        piv=(CPIV[0]*pr,CPIV[1]*pr)
+        rot=spr.rotate(ang,resample=Image.BICUBIC,center=piv)
+        # place so the tag body (not the string) is centred at (W/2,CTY)
+        bodyc=COFF
+        X=W/2-bodyc[0]*pr; Y=CTY-bodyc[1]*pr+60*SC*(1-eob(u,1.3))
+        op=min(1,u*2.5)
+        if op<0.999: rot=rot.copy(); rot.putalpha(rot.split()[3].point(lambda v:int(v*op)))
+        base.alpha_composite(rot,(int(round(X)),int(round(Y))))
         if T_PRESS-0.3<t<T_PRESS+0.7:
-            fx=W/2+CTA.width*0.36; u2=(t-T_PRESS+0.3)/0.3
+            fx=W/2+CTA.width*0.22; u2=(t-T_PRESS+0.3)/0.3
             paste(base,tapdot(28*SC,1),fx,CTY+8,0.7+0.3*ease(u2),min(1,ease(u2))*(1-ease((t-T_PRESS)/0.3)))
             if t>T_PRESS: v=(t-T_PRESS)/0.6; paste(base,ring((28+90*ease(v))*SC,1-v,3),fx,CTY+8,1,1-ease(v))
     return base.convert('RGB')
