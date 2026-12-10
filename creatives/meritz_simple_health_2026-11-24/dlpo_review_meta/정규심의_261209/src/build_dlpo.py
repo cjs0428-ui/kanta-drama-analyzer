@@ -1,3 +1,5 @@
+from pptx.oxml.ns import qn
+import copy
 """간편건강 DLPO(정방형 A/B + 상세페이지 A/B) 메타 정규심의 심의안·첨부 생성
 - 12/08 협회심의 가이드(준법/협회 영역 구분) + 12/09 박영빈 대리 메일 기준:
   기획의도·부가설명은 첨부 PPT에만(슬라이드 노트 중복 X), 심의필 히스토리는 1페이지 노트에만
@@ -168,20 +170,54 @@ reorder(q, [plan, guide, expo] + [s for s in Q if s not in (plan, guide, expo)])
 for s in list(q.slides)[3:]:
     delete_slide(q, s)
 t = [sh for sh in plan.shapes if sh.has_table][0]
-table_rows(t, 5)
+table_rows(t, 7)
 rows = [
-    ('타겟', '메타 지면(인스타그램·페이스북)에서 고혈압·당뇨 등 병력이나 나이 때문에 보험 가입을 고민하는 유병자·고령자'),
-    ('소구점', '병력이 있어도 3가지 질문(간편심사)으로 가입을 검토할 수 있고, 보험료부터 확인한 뒤 일반심사 가능 여부도 상담사와 함께 확인'),
-    ('기획 의도', '· DLPO A: "아파도 가입이 될까?" 고민과 오해(혈압 높으면 가입 불가 / 증상 없으면 안 알려도 됨)를 메리 캐릭터로 바로잡고, '
-                 '간편심사 기준 보험료 확인으로 유도 → 상세페이지 A에서 3가지 질문·보장 내용(특약)·가입 절차 안내\n'
-                 '· DLPO B: "병력 있는데 건강체 될까?" 질문에 3가지 질문으로 간편하게 확인하고 일반심사 가능 여부도 상담사와 함께 확인하도록 유도 '
-                 '→ 상세페이지 B에서 일반심사·간편심사 비교, 보장 내용(특약)·가입 절차 안내'),
-    ('해당 장표', '심의안 1p DLPO A 정방형 단컷 · 2p DLPO B 정방형 단컷 · 3p DLPO A 상세페이지 롱폼 · 4p DLPO B 상세페이지 롱폼 / 이미지만 접수(광고 문구 없음)'),
+    ('타겟(공통)', '메타 지면(인스타그램·페이스북)에서 고혈압·당뇨 등 병력이나 나이 때문에 보험 가입을 고민하는 40~60대 유병자·고령자'),
+    ('1p\nDLPO A\n정방형 단컷', '"아파도 가입이 될까?" 고민하는 메리 캐릭터로 공감을 유도하고, 혈압이 높아도 간편심사 기준으로 보험료를 확인할 수 있음을 안내. '
+     '유병자가 흔히 갖는 오해 2가지(혈압 높으면 가입 자체가 안 된다 / 증상 없으면 안 알려도 된다)를 문답으로 바로잡아 '
+     '간편심사로 가입 검토가 가능하다는 점과 질문별로 확인하고 알려야 한다는 올바른 고지 의무를 함께 전달'),
+    ('2p\nDLPO B\n정방형 단컷', '"병력 있는데 건강체 될까?" 일반심사·간편심사 사이에서 고민하는 고객에게 3가지 질문으로 간편하게 확인할 수 있음을 제시. '
+     '보험료부터 확인하고 일반심사 가능 여부는 전문 상담사와 함께 확인하도록 안내하며, '
+     '간편심사 통과 시 가입 가능(인수 거절 가능) 조건을 함께 표기. 메리가족 캐릭터로 친근하게 전달'),
+    ('3p\nDLPO A\n상세페이지 롱폼', '아파도·나이가 많아도 3가지 질문(간편고지)만 통과하면 가입할 수 있다는 점을 중심으로 구성. '
+     '3가지 질문 → 가입 검토 대상(나이·고혈압·당뇨·약 복용) → 3대 질병 진단비(특약) → 다양한 선택 담보(특약) → 상담사 가입 조건 확인 절차 → 유의사항 순으로, '
+     '40~60대 유병자가 간편심사 가입 조건과 보장 구성을 한 페이지에서 큰 글씨로 쉽게 이해하도록 기획'),
+    ('4p\nDLPO B\n상세페이지 롱폼', '일반심사와 간편심사의 차이를 캐릭터 비교와 비교표(심사 방식·가입 조건·보험료·대상)로 보여주어, 내 조건에 맞는 심사 방식을 고를 수 있도록 구성. '
+     '간편심사 3가지 질문 → 3대 질병 진단비(특약) → 다양한 선택 담보(특약) → 보험료 확인 후 상담사가 심사 방식 안내 → 유의사항 순으로 정보 전달'),
+    ('비고', '심의안 1~4p는 각각 독립된 소재로 접수 / 이미지만 접수(광고 문구 없음)'),
 ]
+from pptx.enum.text import PP_ALIGN
+from pptx.enum.text import MSO_ANCHOR
+from lxml import etree as _et
+def _fill(cell, text, size, bold=False, align=PP_ALIGN.LEFT):
+    tf = cell.text_frame
+    for pp in list(tf.paragraphs)[1:]:
+        pp._p.getparent().remove(pp._p)
+    p0 = tf.paragraphs[0]
+    for r in list(p0.runs):
+        r._r.getparent().remove(r._r)
+    pPr = p0._p.get_or_add_pPr()
+    for ch in list(pPr):
+        if ch.tag.split('}')[1] in ('buChar', 'buAutoNum', 'buFont', 'buNone'):
+            pPr.remove(ch)
+    pPr.set('marL', '0'); pPr.set('indent', '0')
+    _et.SubElement(pPr, qn('a:buNone'))
+    p0.alignment = align
+    lines = text.split('\n')
+    for i, ln in enumerate(lines):
+        if i:
+            p0.add_line_break()
+        r = p0.add_run(); r.text = ln; r.font.size = Pt(size); r.font.bold = bold
+    cell.vertical_anchor = MSO_ANCHOR.MIDDLE
+    cell.margin_left = cell.margin_right = Inches(0.12)
 for r, (h, v) in zip(list(t.table.rows)[1:], rows):
-    set_cell(r.cells[0], h)
-    set_cell(r.cells[1], v, size=9)
-t.height = Inches(4.6)
+    _fill(r.cells[0], h, 10.5, True, PP_ALIGN.CENTER)
+    _fill(r.cells[1], v, 10.5)
+t.left, t.top, t.width = Inches(0.6), Inches(0.75), Inches(12.1)
+t.table.columns[0].width = Inches(1.7); t.table.columns[1].width = Inches(10.4)
+HT = [0.36, 0.55, 1.05, 1.05, 1.15, 1.05, 0.45]
+for r, h in zip(t.table.rows, HT):
+    r.height = Inches(h)
 for s in q.slides:
     if s.has_notes_slide:
         s.notes_slide.notes_text_frame.text = ''
