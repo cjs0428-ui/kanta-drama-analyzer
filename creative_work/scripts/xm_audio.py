@@ -1,6 +1,6 @@
 import numpy as np, wave, sys
 SR=44100; DUR=10.1; NS=int(SR*DUR); rs=np.random.RandomState(3)
-T_ON=float(sys.argv[4]) if len(sys.argv)>4 else 1.95; T_DOT=T_ON+1.4; T_CARD=T_ON+1.65; T_CTA=float(sys.argv[5]) if len(sys.argv)>5 else 5.3; T_PRESS=T_CTA+1.3
+T_ON=float(sys.argv[4]) if len(sys.argv)>4 else 1.95; T_DOT=T_ON+1.0; T_CARD=T_ON+1.25; T_CTA=float(sys.argv[5]) if len(sys.argv)>5 else 5.3; T_PRESS=T_CTA+1.3
 def z(): return np.zeros(NS)
 def add(buf,sig,t,g=1.0):
     i=int(t*SR)

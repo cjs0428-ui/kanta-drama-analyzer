@@ -23,6 +23,15 @@ FA,fa=load(CA); FB,fb=load(CB)
 LA_,LB_=len(FA)/fa,len(FB)/fb
 XF=0.0
 DUR=LA_+LB_; NF=int(DUR*FPS)
+# lamp detection (orange glowing shade)
+def lamp(f):
+    B,G,R=[f[...,i].astype(np.int16) for i in range(3)]
+    m=((R>215)&(R-B>110)&(G>90)).astype(np.uint8)
+    n,lab,st,cen=cv2.connectedComponentsWithStats(m)
+    if n<2: return None
+    k=1+int(np.argmax(st[1:,4]))
+    if st[k,4]<0.0004*W*H: return None
+    return cen[k][0],cen[k][1]-st[k,3]*0.15,st[k,2]
 la=np.array([float(f.mean()) for f in FA]); lo,hi=la[:3].mean(),la[-3:].mean()
 T_ON=int(np.argmax(la>lo+0.25*(hi-lo)))/fa
 # ---- stabilise everything to the lit geometry of B[0] (removes model jumps / drift) ----
@@ -34,8 +43,7 @@ def align(f,init):
     except cv2.error: return init,0.0
 def full(Wh): Wf=Wh.copy(); Wf[:,2]*=2; return Wf
 I23=np.eye(2,3,dtype=np.float32)
-WB=[]; cur=I23
-for f in FB: cur,cc=align(f,cur); WB.append(full(cur))
+WB=[I23]
 WA=[None]*len(FA); cur=I23; ccs=[]
 for k in range(len(FA)-1,-1,-1):
     if k/fa < T_ON+0.25: break
@@ -44,32 +52,55 @@ first=next(i for i,w in enumerate(WA) if w is not None)
 for k in range(first): WA[k]=WA[first]
 print('stab: A ref frame',first,'scale',round(float(np.sqrt(abs(np.linalg.det(WA[0][:,:2])))),4),'B end scale',round(float(np.sqrt(abs(np.linalg.det(WB[-1][:,:2])))),4),'min cc',round(min(ccs),3),file=sys.stderr)
 def stab(f,Wf): return cv2.warpAffine(f,Wf,(W,H),flags=cv2.INTER_CUBIC|cv2.WARP_INVERSE_MAP,borderMode=cv2.BORDER_REFLECT)
-FA=[stab(f,w) for f,w in zip(FA,WA)]; FB=[stab(f,w) for f,w in zip(FB,WB)]
-# lamp detection (orange glowing shade)
-def lamp(f):
-    B,G,R=[f[...,i].astype(np.int16) for i in range(3)]
-    m=((R>215)&(R-B>110)&(G>90)).astype(np.uint8)
-    n,lab,st,cen=cv2.connectedComponentsWithStats(m)
-    if n<2: return None
-    k=1+int(np.argmax(st[1:,4]))
-    if st[k,4]<0.0004*W*H: return None
-    return cen[k][0],cen[k][1]-st[k,3]*0.15,st[k,2]
+r=(la-lo)/(hi-lo); RISE=max(3,int(np.argmax(r>0.012)))
+def eqg(f):
+    g=cv2.cvtColor(f,cv2.COLOR_BGR2GRAY); return cv2.createCLAHE(3.0,(8,8)).apply(g)
+def feat_align(src,dst,init):
+    sift=cv2.SIFT_create(6000); k1,d1=sift.detectAndCompute(eqg(src),None); k2,d2=sift.detectAndCompute(eqg(dst),None)
+    m=cv2.BFMatcher().knnMatch(d1,d2,k=2); good=[a for a,b in m if a.distance<0.75*b.distance]
+    p1=np.float32([k1[a.queryIdx].pt for a in good]); p2=np.float32([k2[a.trainIdx].pt for a in good])
+    # start from the ECC estimate: keep matches consistent with it, then refine (affine)
+    Mi=cv2.invertAffineTransform(init); pr=(p1@Mi[:,:2].T)+Mi[:,2]; keep=np.hypot(*(pr-p2).T)<60
+    M,inl=cv2.estimateAffine2D(p1[keep],p2[keep],method=cv2.RANSAC,ransacReprojThreshold=2.5,maxIters=5000,refineIters=50)
+    return M,int(inl.sum()),len(good)
+Md,ninl,ng=feat_align(FA[0],FB[0],WA[0])
+print('dark->B0 affine inliers',ninl,'/',ng,'M',np.round(Md,4).tolist(),file=sys.stderr)
+DK=cv2.warpAffine(FA[0],Md,(W,H),flags=cv2.INTER_CUBIC,borderMode=cv2.BORDER_REFLECT)
+# relight B[0] with the lights-off image's low-frequency light: geometry/detail from B[0], light from DK
+def lin_(a): return (a.astype(np.float32)/255)**2.2
+sg=float(os.environ.get('RSIG','5'))*W/1080
+lb,ld=lin_(FB[0]),lin_(DK)
+Yb=lb@np.float32([0.114,0.587,0.299]); Yd=ld@np.float32([0.114,0.587,0.299])
+bY=lambda x: cv2.GaussianBlur(x,(0,0),sg)
+Yh=Yb*np.clip((bY(Yd)+2e-4)/(bY(Yb)+2e-4),0,1.6)            # luminance detail from B[0], level from DK
+chrom=cv2.GaussianBlur(ld,(0,0),sg*2)/(cv2.GaussianBlur(Yd,(0,0),sg*2)[...,None]+2e-4)   # colour from DK
+hy=Yh[...,None]*np.clip(chrom,0,3)
+# lamp neighbourhood (emissive shade, hot table): take the aligned lights-off image directly
+_l=lamp(FB[0]); yy_,xx_=np.mgrid[0:H,0:W].astype(np.float32)
+if _l:
+    lx_,ly_,lw_=_l; d_=np.sqrt(((xx_-lx_)/(lw_*1.25))**2+((yy_-ly_-lw_*0.35)/(lw_*1.0))**2)
+    Mk=np.clip((1.25-d_)/0.45,0,1)[...,None]
+else: Mk=0
+hy=hy*(1-Mk)+ld*Mk
+HY=(np.clip(hy,0,1)**(1/2.2)*255).astype(np.uint8)
+FA=[HY]   # single lights-off frame, identical geometry to B[0] -> clean match cut
+DARK=float(os.environ.get('DARK','1.8')); T_ON=DARK
+DUR=DARK+LB_; NF=int(DUR*FPS)
+print('RISE',RISE,'dark src s',round(RISE/fa,2),file=sys.stderr)
 _a=lamp(FB[0]); LAMP0=(_a[0],_a[1]) if _a else (W/2,H/2)
-ZB=float(os.environ.get('ZB','0.16')); Z0=1.03
+ZR=float(os.environ.get('ZR','0.010'))   # zoom per second, constant -> seamless across the match cut
 ANC=(min(max(LAMP0[0],0.3*W),0.7*W),min(max(LAMP0[1],0.3*H),0.7*H))
-def Zt(t):
-    u=min(1,max(0,(t-(T_ON+0.1))/(DUR-(T_ON+0.1)))); u=u*u*u*(u*(6*u-15)+10)
-    return Z0+ZB*u
+def Zt(t): return 1.0+ZR*t
 def zoom(f,t):
     z=Zt(t); ax,ay=ANC
     M=np.array([[z,0,ax*(1-z)],[0,z,ay*(1-z)]],np.float32)
     return cv2.warpAffine(f,M,(W,H),flags=cv2.INTER_CUBIC,borderMode=cv2.BORDER_REFLECT)
 def bg(t):
-    f=FA[min(len(FA)-1,int(t*fa))] if t<LA_ else FB[min(len(FB)-1,int((t-LA_)*fb))]
+    f=FA[min(len(FA)-1,int(t*fa))] if t<T_ON else FB[min(len(FB)-1,int((t-T_ON)*fb))]
     return zoom(f,t).astype(np.float32)
 TR=[]
 for i in range(NF):
-    t=i/FPS; TR.append(lamp(bg(t).astype(np.uint8)) if t>T_ON+0.3 else None)
+    t=i/FPS; TR.append(lamp(bg(t).astype(np.uint8)) if t>=T_ON else None)
 first=next(p for p in TR if p is not None)
 xs=np.array([p[0] if p else np.nan for p in TR]); ys=np.array([p[1] if p else np.nan for p in TR]); ws=np.array([p[2] if p else np.nan for p in TR])
 for a in (xs,ys,ws):
@@ -135,7 +166,7 @@ def paste(base,im,cx,cy,sc=1.0,op=1.0):
     if abs(sc-1)>1e-3: im=im.resize((max(1,int(im.width*sc)),max(1,int(im.height*sc))),Image.LANCZOS)
     if op<0.999: a=im.split()[3].point(lambda v:int(v*op)); im=im.copy(); im.putalpha(a)
     base.alpha_composite(im,(int(round(cx-im.width/2)),int(round(cy-im.height/2))))
-T_TAP=T_ON-0.3; T_DOT=T_ON+1.4; T_CARD=T_ON+1.65; T_CTA=max(T_CARD+1.4,5.3); T_PRESS=T_CTA+1.3
+T_TAP=T_ON-0.3; T_DOT=T_ON+1.0; T_CARD=T_ON+1.25; T_CTA=T_ON+2.6; T_PRESS=T_CTA+1.3
 def frame(i):
     t=i/FPS
     img=bg(t)*VIG
