@@ -15,14 +15,14 @@ DATE = '261209'
 NAME = '메타(인스타그램·페이스북)'
 
 AD = {
-    'A': dict(sq=R + 'dlpo_square/DLPO_간편건강_A_메리_정방형.png', lp=R + 'dlpo_longform/DLPO_간편건강_A_롱폼(916)_v3.png',
+    'A': dict(sq=R + 'dlpo_square/DLPO_간편건강_A_메리_정방형.png', lp=R + 'dlpo_longform/DLPO_간편건강_A_롱폼(916)_v4.png',
               nm='DLPO A · 메리',
               body=['아파도 가입이 될까? 고민되셨나요?🤔',
                     '혈압이 높아도, 병력이 있어도 간편심사로 가입을 검토할 수 있어요.',
                     '간편심사 기준으로 내 보험료부터 확인해 보세요!',
                     '(인수지침에 따라 가입이 제한될 수 있음)'],
               title='간편심사 보험료 확인하기'),
-    'B': dict(sq=R + 'dlpo_square/DLPO_간편건강_B_메리가족_정방형.png', lp=R + 'dlpo_longform/DLPO_간편건강_B_롱폼(917)_v4.png',
+    'B': dict(sq=R + 'dlpo_square/DLPO_간편건강_B_메리가족_정방형.png', lp=R + 'dlpo_longform/DLPO_간편건강_B_롱폼(917)_v5.png',
               nm='DLPO B · 메리가족',
               body=['병력 있는데 건강체 될까?🤔',
                     '일반심사? 간편심사? 3가지 질문으로 간편하게 확인해요.',
