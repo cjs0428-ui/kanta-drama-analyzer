@@ -57,7 +57,7 @@ const { chromium } = require('playwright'); const path = require('path'); const 
         const q = rs[0]; if (q.width === 0 && /\s/.test(t[i])) continue;
         const base = q.top + (q.height - (asc + desc)) / 2 + asc;
         if (line && Math.abs(line.base - base) < 2) line.s += t[i];
-        else { flush(); if (/\s/.test(t[i])) continue; line = { s: t[i], x: q.left, base, fs: fsz, fw, fam, ls, fill: cs.color, op: opOf(el) }; }
+        else { flush(); if (/\s/.test(t[i])) continue; line = { s: t[i], x: q.left, base, fs: fsz, fw, fam, ls, fill: cs.color, op: opOf(el), sw: parseFloat(cs.webkitTextStrokeWidth) || 0, sc: cs.webkitTextStrokeColor }; }
       }
       flush();
     }
@@ -134,7 +134,7 @@ const { chromium } = require('playwright'); const path = require('path'); const 
   for (const o of data.texts) {
     if (!o.s) continue;
     const fam = o.fam === 'Arial Black' ? "'Arial Black', Pretendard, sans-serif" : "Pretendard, 'Pretendard Variable', sans-serif";
-    txOut += `<text id="텍스트_${String(++ti).padStart(2, '0')}" x="${f(o.x)}" y="${f(o.base)}" font-family="${fam}" font-size="${f(o.fs)}" font-weight="${o.fw}" fill="${o.fill}"${o.ls ? ` letter-spacing="${f(o.ls)}"` : ''}${o.op < 0.999 ? ` opacity="${o.op.toFixed(2)}"` : ''} xml:space="preserve">${esc(o.s)}</text>\n`;
+    txOut += `<text id="텍스트_${String(++ti).padStart(2, '0')}" x="${f(o.x)}" y="${f(o.base)}" font-family="${fam}" font-size="${f(o.fs)}" font-weight="${o.fw}" fill="${o.fill}"${o.ls ? ` letter-spacing="${f(o.ls)}"` : ''}${o.op < 0.999 ? ` opacity="${o.op.toFixed(2)}"` : ''}${o.sw ? ` stroke="${o.sc}" stroke-width="${f(o.sw)}" stroke-linejoin="round" paint-order="stroke"` : ''} xml:space="preserve">${esc(o.s)}</text>\n`;
   }
   const S = Math.round(800 * K);
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="${S}" height="${S}" viewBox="0 0 ${S} ${S}">\n<defs>${defs}</defs>\n<g id="01_배경">\n${bgOut}</g>\n<g id="02_이미지">\n${imOut}</g>\n<g id="03_도형">\n${shOut}</g>\n<g id="04_아이콘">\n${icOut}</g>\n<g id="05_텍스트">\n${txOut}</g>\n</svg>\n`;
