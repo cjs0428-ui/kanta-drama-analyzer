@@ -20,6 +20,24 @@ def load(p):
         y0=(f.shape[0]-H)//2; x0=(f.shape[1]-W)//2; fr.append(f[y0:y0+H,x0:x0+W])
     return fr,fps
 FA,fa=load(CA); FB,fb=load(CB)
+# ---- v6: remove hand-held jitter from the B clip, keep its smooth push-in ----
+def _g(f): return cv2.cvtColor(cv2.resize(f,None,fx=0.5,fy=0.5,interpolation=cv2.INTER_AREA),cv2.COLOR_BGR2GRAY).astype(np.float32)
+_R=_g(FB[0]); _c=np.eye(2,3,dtype=np.float32); WBk=[]
+for f in FB:
+    try: _,_c=cv2.findTransformECC(_R,_g(f),_c.copy(),cv2.MOTION_AFFINE,(3,80,1e-6),None,5)
+    except cv2.error: pass
+    Wf=_c.copy(); Wf[:,2]*=2; WBk.append(Wf)
+_P=np.array([w.ravel() for w in WBk],np.float64); _t=np.arange(len(FB))/fb; _I=np.eye(2,3).ravel()
+_A=np.stack([_t,_t**2,_t**3],1); _co,*_=np.linalg.lstsq(_A,_P-_I,rcond=None)   # smooth path through identity at t=0
+SBk=[(_I+_A[k]@_co).reshape(2,3) for k in range(len(FB))]
+if os.environ.get('LOCK','1')=='1': SBk=[np.eye(2,3) for _ in FB]   # full lock: camera fixed, only our smooth digital zoom moves
+def _h(M): return np.vstack([M,[0,0,1]])
+_res=[]
+for k in range(len(FB)):
+    M=(_h(WBk[k])@np.linalg.inv(_h(SBk[k])))[:2].astype(np.float32)
+    _res.append(float(np.abs(M-np.eye(2,3)).max()))
+    FB[k]=cv2.warpAffine(FB[k],M,(W,H),flags=cv2.INTER_CUBIC|cv2.WARP_INVERSE_MAP,borderMode=cv2.BORDER_REFLECT)
+print('B jitter removed, max corr',round(max(_res),3),file=sys.stderr)
 LA_,LB_=len(FA)/fa,len(FB)/fb
 XF=0.0
 DUR=LA_+LB_; NF=int(DUR*FPS)
@@ -88,7 +106,7 @@ DARK=float(os.environ.get('DARK','1.8')); T_ON=DARK
 DUR=DARK+LB_; NF=int(DUR*FPS)
 print('RISE',RISE,'dark src s',round(RISE/fa,2),file=sys.stderr)
 _a=lamp(FB[0]); LAMP0=(_a[0],_a[1]) if _a else (W/2,H/2)
-ZR=float(os.environ.get('ZR','0.010'))   # zoom per second, constant -> seamless across the match cut
+ZR=float(os.environ.get('ZR','0.020'))   # zoom per second, constant -> seamless across the match cut
 ANC=(min(max(LAMP0[0],0.3*W),0.7*W),min(max(LAMP0[1],0.3*H),0.7*H))
 def Zt(t): return 1.0+ZR*t
 def zoom(f,t):
@@ -102,11 +120,17 @@ TR=[]
 for i in range(NF):
     t=i/FPS; TR.append(lamp(bg(t).astype(np.uint8)) if t>=T_ON else None)
 first=next(p for p in TR if p is not None)
-xs=np.array([p[0] if p else np.nan for p in TR]); ys=np.array([p[1] if p else np.nan for p in TR]); ws=np.array([p[2] if p else np.nan for p in TR])
-for a in (xs,ys,ws):
-    idx=np.arange(NF); ok=~np.isnan(a); a[:]=np.interp(idx,idx[ok],a[ok])
-def sm(a,r=7): k=np.ones(2*r+1)/(2*r+1); p=np.pad(a,r,mode='edge'); return np.convolve(p,k,'valid')
-xs,ys,ws=sm(xs),sm(ys),sm(ws)
+ax_,ay_=ANC; xs=np.zeros(NF); ys=np.zeros(NF); ws=np.zeros(NF)
+for i in range(NF):
+    t=i/FPS; k=min(len(FB)-1,max(0,int((t-T_ON)*fb))); S_=SBk[k]
+    px=S_[0,0]*LAMP0[0]+S_[0,1]*LAMP0[1]+S_[0,2]; py=S_[1,0]*LAMP0[0]+S_[1,1]*LAMP0[1]+S_[1,2]
+    z=Zt(t); xs[i]=ax_+z*(px-ax_); ys[i]=ay_+z*(py-ay_)
+ok=np.array([p is not None and i/FPS>=T_ON for i,p in enumerate(TR)])
+if ok.sum()>10:
+    ii=np.where(ok)[0]; tt_=ii/FPS
+    for arr,j in ((xs,0),(ys,1)):
+        d=np.array([TR[i][j] for i in ii])-arr[ii]; c=np.polyfit(tt_,d,1); arr+=np.polyval(c,np.arange(NF)/FPS)
+        print('lamp path resid',j,'rms',round(float((d-np.polyval(c,tt_)).std()),2),file=sys.stderr)
 print('T_ON',round(T_ON,3),'DUR',round(DUR,3),'lamp0',first, file=sys.stderr)
 json.dump({'T_ON':T_ON,'DUR':DUR},open(OUT+'.json','w'))
 yy,xx=np.mgrid[0:H,0:W].astype(np.float32)
