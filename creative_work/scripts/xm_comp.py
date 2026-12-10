@@ -1,4 +1,4 @@
-import numpy as np,cv2,sys,subprocess,math,json
+import numpy as np,cv2,sys,subprocess,math,json,os
 from PIL import Image,ImageDraw,ImageFont,ImageFilter
 D='/tmp/claude-0/s/916618789697/scratchpad/xmas/'
 FP='/tmp/claude-0/s/916618789697/scratchpad/fonts/NotoSansJP-VF.ttf'
@@ -21,22 +21,30 @@ def load(p):
     return fr,fps
 FA,fa=load(CA); FB,fb=load(CB)
 LA_,LB_=len(FA)/fa,len(FB)/fb
-XF=0.2  # crossfade at the junction
-DUR=LA_+LB_-XF; NF=int(DUR*FPS)
-import os
-ZB=float(os.environ.get('ZB','0.08'))
-ANC=None
-def zoomB(f,tb):
-    if ANC is None or ZB<=0: return f
-    z=1+ZB*ease(tb/LB_); ax,ay=ANC
-    M=np.array([[z,0,ax*(1-z)],[0,z,ay*(1-z)]],np.float32)
-    return cv2.warpAffine(f,M,(W,H),flags=cv2.INTER_CUBIC,borderMode=cv2.BORDER_REFLECT)
-def bg(t):
-    if t<LA_-XF: return FA[min(len(FA)-1,int(t*fa))].astype(np.float32)
-    tb=max(0,t-(LA_-XF)); b=zoomB(FB[min(len(FB)-1,int(tb*fb))],tb).astype(np.float32)
-    if t<LA_:
-        a=FA[min(len(FA)-1,int(t*fa))].astype(np.float32); u=ease((t-(LA_-XF))/XF); return a*(1-u)+b*u
-    return b
+XF=0.0
+DUR=LA_+LB_; NF=int(DUR*FPS)
+la=np.array([float(f.mean()) for f in FA]); lo,hi=la[:3].mean(),la[-3:].mean()
+T_ON=int(np.argmax(la>lo+0.25*(hi-lo)))/fa
+# ---- stabilise everything to the lit geometry of B[0] (removes model jumps / drift) ----
+def g2(f): return cv2.cvtColor(cv2.resize(f,None,fx=0.5,fy=0.5,interpolation=cv2.INTER_AREA),cv2.COLOR_BGR2GRAY).astype(np.float32)
+REF=g2(FB[0]); CRIT=(cv2.TERM_CRITERIA_EPS|cv2.TERM_CRITERIA_COUNT,80,1e-6)
+def align(f,init):
+    try:
+        cc,Wm=cv2.findTransformECC(REF,g2(f),init.copy(),cv2.MOTION_AFFINE,CRIT,None,5); return Wm,cc
+    except cv2.error: return init,0.0
+def full(Wh): Wf=Wh.copy(); Wf[:,2]*=2; return Wf
+I23=np.eye(2,3,dtype=np.float32)
+WB=[]; cur=I23
+for f in FB: cur,cc=align(f,cur); WB.append(full(cur))
+WA=[None]*len(FA); cur=I23; ccs=[]
+for k in range(len(FA)-1,-1,-1):
+    if k/fa < T_ON+0.25: break
+    cur,cc=align(FA[k],cur); WA[k]=full(cur); ccs.append(cc)
+first=next(i for i,w in enumerate(WA) if w is not None)
+for k in range(first): WA[k]=WA[first]
+print('stab: A ref frame',first,'scale',round(float(np.sqrt(abs(np.linalg.det(WA[0][:,:2])))),4),'B end scale',round(float(np.sqrt(abs(np.linalg.det(WB[-1][:,:2])))),4),'min cc',round(min(ccs),3),file=sys.stderr)
+def stab(f,Wf): return cv2.warpAffine(f,Wf,(W,H),flags=cv2.INTER_CUBIC|cv2.WARP_INVERSE_MAP,borderMode=cv2.BORDER_REFLECT)
+FA=[stab(f,w) for f,w in zip(FA,WA)]; FB=[stab(f,w) for f,w in zip(FB,WB)]
 # lamp detection (orange glowing shade)
 def lamp(f):
     B,G,R=[f[...,i].astype(np.int16) for i in range(3)]
@@ -46,11 +54,19 @@ def lamp(f):
     k=1+int(np.argmax(st[1:,4]))
     if st[k,4]<0.0004*W*H: return None
     return cen[k][0],cen[k][1]-st[k,3]*0.15,st[k,2]
-_a=lamp(FB[0]); ANC=(_a[0],_a[1]) if _a else (W/2,H/2)
-# light-on time from clip A
-def lum(f): return float(f.mean())
-la=np.array([lum(f) for f in FA]); lo,hi=la[:3].mean(),la[-3:].mean()
-k=int(np.argmax(la>lo+0.25*(hi-lo))); T_ON=k/fa
+_a=lamp(FB[0]); LAMP0=(_a[0],_a[1]) if _a else (W/2,H/2)
+ZB=float(os.environ.get('ZB','0.16')); Z0=1.03
+ANC=(min(max(LAMP0[0],0.3*W),0.7*W),min(max(LAMP0[1],0.3*H),0.7*H))
+def Zt(t):
+    u=min(1,max(0,(t-(T_ON+0.1))/(DUR-(T_ON+0.1)))); u=u*u*u*(u*(6*u-15)+10)
+    return Z0+ZB*u
+def zoom(f,t):
+    z=Zt(t); ax,ay=ANC
+    M=np.array([[z,0,ax*(1-z)],[0,z,ay*(1-z)]],np.float32)
+    return cv2.warpAffine(f,M,(W,H),flags=cv2.INTER_CUBIC,borderMode=cv2.BORDER_REFLECT)
+def bg(t):
+    f=FA[min(len(FA)-1,int(t*fa))] if t<LA_ else FB[min(len(FB)-1,int((t-LA_)*fb))]
+    return zoom(f,t).astype(np.float32)
 TR=[]
 for i in range(NF):
     t=i/FPS; TR.append(lamp(bg(t).astype(np.uint8)) if t>T_ON+0.3 else None)
@@ -125,6 +141,7 @@ def frame(i):
     img=bg(t)*VIG
     fi=ease(t/0.35); img=img*fi
     base=Image.fromarray(np.clip(img,0,255).astype(np.uint8)[:,:,::-1]).convert('RGBA')
+    if os.environ.get('NOUI'): return base.convert('RGB')
     lx,ly=xs[i],ys[i]
     if t<T_ON+0.15:
         a=ease((t-0.3)/0.3)*(1-ease((t-T_ON+0.2)/0.18)); paste(base,LB,LBX+LB.width/2,LBY+LB.height/2-12*ease((t-T_ON+0.2)/0.18),1,a)
