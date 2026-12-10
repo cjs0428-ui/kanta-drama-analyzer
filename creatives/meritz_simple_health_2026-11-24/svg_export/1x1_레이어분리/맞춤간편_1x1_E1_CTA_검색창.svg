@@ -8,21 +8,22 @@
 </g>
 <g id="03_도형">
 <rect id="도형_dim" x="0.00" y="0.00" width="1080.00" height="1080.00" fill="url(#g1)"/>
-<rect id="도형_sb" x="148.50" y="688.50" width="783.00" height="124.20" rx="21.60" fill="rgb(242, 58, 47)" filter="url(#s2)"/>
-<rect id="도형_in" x="156.60" y="696.60" width="631.80" height="108.00" rx="14.85" fill="rgb(255, 255, 255)"/>
-<rect id="도형_i" x="641.59" y="723.60" width="4.05" height="54.00" fill="rgb(27, 29, 34)"/>
+<rect id="도형_sb" x="148.50" y="670.95" width="783.00" height="124.20" rx="21.60" fill="rgb(242, 58, 47)" filter="url(#s2)"/>
+<rect id="도형_in" x="156.60" y="679.05" width="631.80" height="108.00" rx="14.85" fill="rgb(255, 255, 255)"/>
+<rect id="도형_i" x="641.59" y="706.05" width="4.05" height="54.00" fill="rgb(27, 29, 34)"/>
 </g>
 <g id="04_아이콘">
-<g id="아이콘_bt" transform="scale(1.35)"><svg overflow="visible" width="54" height="54" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.8" stroke-linecap="round" x="607" y="529"><circle cx="10.5" cy="10.5" r="6.5"></circle><path d="M15.5 15.5L21 21"></path></svg></g>
+<g id="아이콘_bt" transform="scale(1.35)"><svg overflow="visible" width="54" height="54" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.8" stroke-linecap="round" x="607" y="516"><circle cx="10.5" cy="10.5" r="6.5"></circle><path d="M15.5 15.5L21 21"></path></svg></g>
 </g>
 <g id="05_텍스트">
 <text id="텍스트_01" x="275.36" y="68.85" font-family="'Arial Black', Pretendard, sans-serif" font-size="35.10" font-weight="900" fill="rgb(255, 59, 48)" letter-spacing="-0.70" xml:space="preserve">meritz</text>
 <text id="텍스트_02" x="395.66" y="66.15" font-family="Pretendard, 'Pretendard Variable', sans-serif" font-size="28.35" font-weight="500" fill="rgb(255, 255, 255)" letter-spacing="-0.65" xml:space="preserve">메리츠화재 | 올바른 맞춤간편건강보험</text>
-<text id="텍스트_03" x="263.97" y="211.95" font-family="Pretendard, 'Pretendard Variable', sans-serif" font-size="62.10" font-weight="700" fill="rgb(255, 255, 255)" letter-spacing="-3.10" xml:space="preserve">아파도, 약을 먹고 있어도</text>
-<text id="텍스트_04" x="175.63" y="392.85" font-family="Pretendard, 'Pretendard Variable', sans-serif" font-size="183.60" font-weight="900" fill="rgb(242, 58, 47)" letter-spacing="-11.02" stroke="rgb(255, 255, 255)" stroke-width="12.15" stroke-linejoin="round" paint-order="stroke" xml:space="preserve">3가지 질문</text>
-<text id="텍스트_05" x="255.42" y="512.83" font-family="Pretendard, 'Pretendard Variable', sans-serif" font-size="83.70" font-weight="900" fill="rgb(255, 255, 255)" letter-spacing="-4.60" xml:space="preserve">간편하게 가입 검토</text>
-<text id="텍스트_06" x="299.34" y="767.48" font-family="Pretendard, 'Pretendard Variable', sans-serif" font-size="48.60" font-weight="700" fill="rgb(27, 29, 34)" letter-spacing="-2.43" xml:space="preserve">내 보험료 확인하기</text>
-<text id="텍스트_07" x="283.54" y="1007.10" font-family="Pretendard, 'Pretendard Variable', sans-serif" font-size="35.10" font-weight="600" fill="rgb(255, 255, 255)" letter-spacing="-1.76" xml:space="preserve">(인수지침에 따라 가입이 제한될 수 있음)</text>
-<text id="텍스트_08" x="194.15" y="1052.47" font-family="Pretendard, 'Pretendard Variable', sans-serif" font-size="21.60" font-weight="600" fill="rgb(201, 205, 212)" letter-spacing="-0.43" xml:space="preserve">손해보험협회 심의필 제○○○○-○○○○호(20○○.○○.○○~20○○.○○.○○)</text>
+<text id="텍스트_03" x="263.97" y="298.35" font-family="Pretendard, 'Pretendard Variable', sans-serif" font-size="62.10" font-weight="700" fill="rgb(255, 255, 255)" letter-spacing="-3.10" xml:space="preserve">아파도, 약을 먹고 있어도</text>
+<text id="텍스트_04" x="115.93" y="479.25" font-family="Pretendard, 'Pretendard Variable', sans-serif" font-size="183.60" font-weight="900" fill="rgb(242, 58, 47)" letter-spacing="-11.02" stroke="rgb(255, 255, 255)" stroke-width="12.15" stroke-linejoin="round" paint-order="stroke" xml:space="preserve">3가지 질문</text>
+<text id="텍스트_05" x="852.78" y="479.25" font-family="Pretendard, 'Pretendard Variable', sans-serif" font-size="67.50" font-weight="800" fill="rgb(255, 255, 255)" letter-spacing="-2.70" xml:space="preserve">으로</text>
+<text id="텍스트_06" x="255.42" y="599.23" font-family="Pretendard, 'Pretendard Variable', sans-serif" font-size="83.70" font-weight="900" fill="rgb(255, 255, 255)" letter-spacing="-4.60" xml:space="preserve">간편하게 가입 검토</text>
+<text id="텍스트_07" x="299.34" y="749.93" font-family="Pretendard, 'Pretendard Variable', sans-serif" font-size="48.60" font-weight="700" fill="rgb(27, 29, 34)" letter-spacing="-2.43" xml:space="preserve">내 보험료 확인하기</text>
+<text id="텍스트_08" x="283.54" y="988.20" font-family="Pretendard, 'Pretendard Variable', sans-serif" font-size="35.10" font-weight="600" fill="rgb(255, 255, 255)" letter-spacing="-1.76" xml:space="preserve">(인수지침에 따라 가입이 제한될 수 있음)</text>
+<text id="텍스트_09" x="194.15" y="1041.67" font-family="Pretendard, 'Pretendard Variable', sans-serif" font-size="21.60" font-weight="600" fill="rgb(201, 205, 212)" letter-spacing="-0.43" xml:space="preserve">손해보험협회 심의필 제○○○○-○○○○호(20○○.○○.○○~20○○.○○.○○)</text>
 </g>
 </svg>
