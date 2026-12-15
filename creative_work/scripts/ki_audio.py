@@ -23,7 +23,7 @@ def snap(seed, d=0.12):
 def hat(seed, d=0.04):
     r = np.random.RandomState(seed); n = r.randn(int(SR * d)); n = np.diff(np.diff(np.concatenate([[0, 0], n])))
     return n * np.exp(-tt(d) * 110)
-bpm = 96; b = 60 / bpm
+bpm = 84; b = 60 / bpm
 CH = [[53, 57, 60, 64], [52, 55, 59, 62], [50, 53, 57, 60], [48, 52, 55, 59]]  # Fmaj7 Em7 Dm7 Cmaj7
 t0 = 0.0; bar = 0
 while t0 < DUR:
@@ -49,10 +49,10 @@ TR = j['TR']; SEG = j['SEG']
 add(sfx, chime([nt(81), nt(88)], 1.0), 0.12, 0.08)
 for k in range(4): add(sfx, tick(2600 + 200 * k), 0.05 + 0.1 * k, 0.12)
 for idx, (name, a, bb) in enumerate(SEG):
-    if idx + 1 < len(SEG): add(sfx, whoosh(d=0.5, seed=idx + 3), (bb - TR) / FPS - 0.02, 0.13)
+    if idx + 1 < len(SEG): add(sfx, whoosh(d=0.9, seed=idx + 3), (bb - TR) / FPS, 0.11)
     if name.startswith('s'):
-        add(sfx, pop(), (a + 30) / FPS, 0.22)
-        add(sfx, tick(), (a + 40) / FPS, 0.18)
+        add(sfx, pop(), (a + 50) / FPS, 0.16)
+        add(sfx, tick(), (a + 70) / FPS, 0.18)
     if name == 'end':
         add(sfx, chime([nt(84), nt(88), nt(91)], 1.4), a / FPS + 0.05, 0.12)
 mix = bgm * 0.85 + sfx

@@ -24,7 +24,7 @@ SLIDES = [
 ]
 for s, c in zip(SLIDES, COPY['slides']): s.update(c)
 
-T_SLIDE = 90; T_END = 60; TR = 16
+T_SLIDE = 150; T_END = 75; TR = 28
 SEG = []
 t = 0
 for i in range(4): SEG.append(('s%d' % i, t, t + T_SLIDE)); t += T_SLIDE
@@ -54,7 +54,7 @@ def text(d, xy, txt, f, fill, sp=0, anchor='ls'):
         d.text((x, y), txt, font=f, fill=fill, anchor=anchor)
 
 def ease(x):
-    x = min(1, max(0, x)); return 1 - (1 - x) ** 3
+    x = min(1, max(0, x)); return 0.5 - 0.5 * math.cos(math.pi * x)
 
 def ramp(k, a, b): return ease((k - a) / max(1, b - a))
 
@@ -176,14 +176,14 @@ def focus_for(s):
     return (ax, 0.5)
 
 def eio(x):
-    x = min(1, max(0, x)); return 4 * x ** 3 if x < 0.5 else 1 - (-2 * x + 2) ** 3 / 2
+    x = min(1, max(0, x)); return 0.5 - 0.5 * math.cos(math.pi * x)
 
 def render_slide(i, k, zt=None):
     s = SLIDES[i]; L = LAY[i]
     zs = {'9x16': 1.0, '1x1': 0.85, '16x9': 0.7}[R]
     Zm = 1 + (s['Z'] - 1) * zs
-    q = eio((k + TR) / 52.0)
-    drift = 0.025 * max(0, k + TR) / (T_SLIDE + TR)
+    q = eio((k + TR) / 100.0)
+    drift = 0.03 * max(0, k + TR) / (T_SLIDE + TR)
     z = 1.0 + (Zm - 1) * q + drift
     f0 = (0.5, 0.5); f1 = s['anchor'] if R == '16x9' else s['foc']
     foc = (f0[0] + (f1[0] - f0[0]) * q, f0[1] + (f1[1] - f0[1]) * q)
@@ -193,13 +193,13 @@ def render_slide(i, k, zt=None):
     paste_a(base, BADGE, (W - BADGE.width, 0))
     # text block
     y = TOP if R != '1x1' else 64
-    a = ramp(k, 2, 12); paste_a(base, L['label'], (MX, y + 12 * (1 - a)), a)
+    a = ramp(k, 4, 30); paste_a(base, L['label'], (MX, y + 16 * (1 - a)), a)
     y += 46 * S + 8
-    a = ramp(k, 4, 14); paste_a(base, L['chip'], (MX, y + 12 * (1 - a)), a)
+    a = ramp(k, 8, 34); paste_a(base, L['chip'], (MX, y + 16 * (1 - a)), a)
     y += L['chip'].height + 22 * S
     for j, im in enumerate(L['hl']):
-        a = ramp(k, 6 + 3 * j, 18 + 3 * j)
-        paste_a(base, im, (MX - 2, y + j * L['lh'] - 0.32 * L['lh'] + 18 * (1 - a)), a)
+        a = ramp(k, 12 + 6 * j, 42 + 6 * j)
+        paste_a(base, im, (MX - 2, y + j * L['lh'] - 0.32 * L['lh'] + 22 * (1 - a)), a)
     text_bottom = y + len(L['hl']) * L['lh']
     # callout
     cw, chh = L['cardwh']; gap = 150 * S if R == '9x16' else 110 * S
@@ -208,18 +208,18 @@ def render_slide(i, k, zt=None):
     if not below and cy < text_bottom + 10: cy = ay + 40  # fallback
     cx = min(max(ax - cw / 2, MX), W - MX - cw)
     d = ImageDraw.Draw(base)
-    ap = ramp(k, 30, 36)
+    ap = ramp(k, 48, 62)
     if ap > 0:
         r = 15 * S * (0.6 + 0.4 * ap); al = int(255 * ap)
         d.ellipse([ax - r - 4, ay - r - 4, ax + r + 4, ay + r + 4], fill=(255, 255, 255, int(70 * ap)))
         d.ellipse([ax - r, ay - r, ax + r, ay + r], outline=(255, 255, 255, al), width=max(2, int(3 * S)))
         d.ellipse([ax - 5 * S, ay - 5 * S, ax + 5 * S, ay + 5 * S], fill=(255, 255, 255, al))
-    lp = ramp(k, 34, 42)
+    lp = ramp(k, 56, 74)
     if lp > 0:
         y0 = ay + (17 * S if below else -17 * S); y1 = cy if below else cy + chh
         d.line([ax, y0, ax, y0 + (y1 - y0) * lp], fill=(255, 255, 255, 235), width=max(2, int(3 * S)))
-    ac = ramp(k, 38, 48)
-    paste_a(base, L['card'], (cx, cy + 14 * (1 - ac)), ac)
+    ac = ramp(k, 64, 88)
+    paste_a(base, L['card'], (cx, cy + 18 * (1 - ac)), ac)
     paste_a(base, DISC_D, (0, H - DISC_D.height))
     return base
 
@@ -343,17 +343,17 @@ def frame(n):
                 kb = n - b  # negative during transition
                 B = render_slide(int(nn[1]), kb).convert('RGB') if nn.startswith('s') else END.convert('RGB')
                 # outgoing: recedes (scale down, slide a little, dim)
-                sa = 1 - 0.08 * p
+                sa = 1 - 0.05 * p
                 Aw, Ah = int(W * sa), int(H * sa)
-                As = A.resize((Aw, Ah), Image.BILINEAR)
-                As = Image.blend(As, Image.new('RGB', (Aw, Ah), (0, 0, 0)), 0.55 * p)
+                As = A.resize((Aw, Ah), Image.BICUBIC)
+                As = Image.blend(As, Image.new('RGB', (Aw, Ah), (0, 0, 0)), 0.5 * p)
                 out = Image.new('RGB', (W, H), (0, 0, 0))
-                out.paste(As, (int((W - Aw) / 2 - W * 0.18 * p), int((H - Ah) / 2)))
+                out.paste(As, (int(round((W - Aw) / 2 - W * 0.12 * p)), int((H - Ah) / 2)))
                 # incoming: slides over with soft shadow edge and slight settle scale
-                sb = 1.06 - 0.06 * p
+                sb = 1.04 - 0.04 * p
                 Bw, Bh = int(W * sb), int(H * sb)
-                Bs = B.resize((Bw, Bh), Image.BILINEAR).crop(((Bw - W) // 2, (Bh - H) // 2, (Bw - W) // 2 + W, (Bh - H) // 2 + H))
-                xb = int(W * (1 - p))
+                Bs = B.resize((Bw, Bh), Image.BICUBIC).crop(((Bw - W) // 2, (Bh - H) // 2, (Bw - W) // 2 + W, (Bh - H) // 2 + H))
+                xb = int(round(W * (1 - p)))
                 if xb > 0:
                     sh = np.zeros((H, 60), np.float32); sh[:] = np.linspace(0, 0.45, 60)[None, :]
                     reg = np.asarray(out.crop((max(0, xb - 60), 0, xb, H))).astype(np.float32)
