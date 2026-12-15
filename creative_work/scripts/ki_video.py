@@ -17,7 +17,7 @@ INK = (17, 17, 17); BLUE = (53, 197, 240); BG = (243, 243, 243)
 COPY = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'ki_copy.json'), encoding='utf-8'))
 
 SLIDES = [
-    dict(gid='4217088', img='4217088.jpg', anchor=(0.70, 0.68), foc=(0.58, 0.62), Z=1.32, prod='4217088.jpg'),
+    dict(gid='4217088', img='4217088.jpg', anchor=(0.66, 0.585), foc=(0.58, 0.60), Z=1.32, prod='4217088.jpg'),
     dict(gid='4219006', img='4219006.jpg', anchor=(0.47, 0.735), foc=(0.45, 0.70), Z=1.48, prod='4219006.jpg'),
     dict(gid='4219044', img='4219044.jpg', anchor=(0.75, 0.47), foc=(0.68, 0.47), Z=1.55, prod='4219044.jpg'),
     dict(gid='3896806', img='3896806.jpg', anchor=(0.342, 0.685), foc=(0.38, 0.62), Z=1.80, prod='3896806.jpg'),
@@ -186,6 +186,11 @@ def render_slide(i, k, zt=None):
     drift = 0.03 * max(0, k + TR) / (T_SLIDE + TR)
     z = 1.0 + (Zm - 1) * q + drift
     f0 = (0.5, 0.5); f1 = s['anchor'] if R == '16x9' else s['foc']
+    if R != '16x9':
+        iw, ih = PH[i].size; base = max(W / iw, H / ih)
+        chf = (H / (base * Zm)) / ih
+        ty = 0.42 if R == '9x16' else 0.46
+        f1 = (f1[0], s['anchor'][1] + (0.5 - ty) * chf)
     foc = (f0[0] + (f1[0] - f0[0]) * q, f0[1] + (f1[1] - f0[1]) * q)
     fr, (ax, ay) = photo_frame(PH[i], s['anchor'], z, foc)
     base = fr.convert('RGBA')
@@ -203,10 +208,22 @@ def render_slide(i, k, zt=None):
     text_bottom = y + len(L['hl']) * L['lh']
     # callout
     cw, chh = L['cardwh']; gap = 150 * S if R == '9x16' else 110 * S
-    below = ay + gap + chh < H - DISC_D.height - 10
-    cy = ay + gap if below else ay - gap - chh
-    if not below and cy < text_bottom + 10: cy = ay + 40  # fallback
-    cx = min(max(ax - cw / 2, MX), W - MX - cw)
+    # place card around the vertical middle of the frame
+    tgt = H * (0.54 if R == '9x16' else 0.56) - chh / 2
+    m = 70 * S
+    if ay < tgt - m:
+        below = True; cy = tgt
+    elif ay > tgt + chh + m:
+        below = False; cy = tgt
+    else:
+        below = ay + m + chh < H - DISC_D.height - 10
+        if R == '9x16' and below and (ay + m + chh / 2) > H * 0.62 and (ay - m - chh) > text_bottom + 20:
+            below = False
+        cy = ay + m if below else ay - m - chh
+    cy = max(cy, text_bottom + 20)
+    cx = W / 2 - cw / 2
+    cx = min(max(cx, ax - cw + 40 * S), ax - 40 * S)
+    cx = min(max(cx, MX), W - MX - cw)
     d = ImageDraw.Draw(base)
     ap = ramp(k, 48, 62)
     if ap > 0:
