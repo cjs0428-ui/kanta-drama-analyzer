@@ -18,7 +18,7 @@ COPY = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '
 
 SLIDES = [
     dict(gid='4217088', img='4217088.jpg', anchor=(0.66, 0.585), foc=(0.58, 0.60), Z=1.32, prod='4217088.jpg'),
-    dict(gid='4219006', img='4219006.jpg', anchor=(0.47, 0.735), foc=(0.45, 0.70), Z=1.48, prod='4219006.jpg', clear=0.775),
+    dict(gid='4219006', img='4219006_b.jpg', anchor=(0.50, 0.665), foc=(0.52, 0.62), Z=1.15, prod='4219006.jpg', clear=0.722),
     dict(gid='4219044', img='4219044.jpg', anchor=(0.75, 0.47), foc=(0.68, 0.47), Z=1.55, prod='4219044.jpg'),
     dict(gid='3896806', img='3896806.jpg', anchor=(0.342, 0.685), foc=(0.38, 0.62), Z=1.80, prod='3896806.jpg', ptrim=0.10),
 ]
