@@ -18,9 +18,9 @@ COPY = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '
 
 SLIDES = [
     dict(gid='4217088', img='4217088.jpg', anchor=(0.66, 0.585), foc=(0.58, 0.60), Z=1.32, prod='4217088.jpg'),
-    dict(gid='4219006', img='4219006.jpg', anchor=(0.47, 0.735), foc=(0.45, 0.70), Z=1.48, prod='4219006.jpg'),
+    dict(gid='4219006', img='4219006.jpg', anchor=(0.47, 0.735), foc=(0.45, 0.70), Z=1.48, prod='4219006.jpg', clear=0.775),
     dict(gid='4219044', img='4219044.jpg', anchor=(0.75, 0.47), foc=(0.68, 0.47), Z=1.55, prod='4219044.jpg'),
-    dict(gid='3896806', img='3896806.jpg', anchor=(0.342, 0.685), foc=(0.38, 0.62), Z=1.80, prod='3896806.jpg'),
+    dict(gid='3896806', img='3896806.jpg', anchor=(0.342, 0.685), foc=(0.38, 0.62), Z=1.80, prod='3896806.jpg', ptrim=0.10),
 ]
 for s, c in zip(SLIDES, COPY['slides']): s.update(c)
 
@@ -142,6 +142,13 @@ def slide_layers(i, s):
     d.rectangle([6, 6, cw + 6, chh + 6], fill=(0, 0, 0, 40)); im = im.filter(ImageFilter.GaussianBlur(5)); d = ImageDraw.Draw(im)
     d.rectangle([0, 0, cw, chh], fill=(250, 250, 250, 232), outline=(255, 255, 255, 255), width=2)
     p = Image.open(os.path.join(K, 'prod', s['prod'])).convert('RGB')
+    if s.get('ptrim') is not None:
+        # trim plain background so the product fills the thumbnail box
+        g = np.asarray(p.convert('L')).astype(int); bg = int(np.median(g[:8, :8]))
+        ys, xs = np.where(np.abs(g - bg) > 18)
+        x0, x1, y0, y1 = xs.min(), xs.max(), ys.min(), ys.max()
+        side = int(max(x1 - x0, y1 - y0) * (1 + 2 * s['ptrim'])); cxp, cyp = (x0 + x1) // 2, (y0 + y1) // 2
+        p = p.crop((cxp - side // 2, cyp - side // 2, cxp - side // 2 + side, cyp - side // 2 + side))
     sc = max(th / p.width, th / p.height); p = p.resize((int(p.width * sc) + 1, int(p.height * sc) + 1), Image.LANCZOS)
     p = p.crop(((p.width - th) // 2, (p.height - th) // 2, (p.width - th) // 2 + th, (p.height - th) // 2 + th))
     im.paste(p, (pad, pad))
@@ -220,6 +227,12 @@ def render_slide(i, k, zt=None):
         if R == '9x16' and below and (ay + m + chh / 2) > H * 0.62 and (ay - m - chh) > text_bottom + 20:
             below = False
         cy = ay + m if below else ay - m - chh
+    if s.get('clear') is not None:
+        # keep the card clear of the product: place it below the product's bottom edge
+        iw_, ih_ = PH[i].size; sc_ = max(W / iw_, H / ih_) * z
+        yclr = ay + (s['clear'] - s['anchor'][1]) * ih_ * sc_
+        below = True; cy = yclr + 26 * S
+        cy = min(cy, H - DISC_D.height - chh - 6)
     cy = max(cy, text_bottom + 20)
     cx = W / 2 - cw / 2
     cx = min(max(cx, ax - cw + 40 * S), ax - 40 * S)
