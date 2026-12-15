@@ -30,10 +30,9 @@ def frame(i):
     # emoji: pop 0-0.8s scale .94->1, bob
     s=0.94+0.06*back(i/24); bob=math.sin(2*math.pi*t/2.4)*7; rot=math.sin(2*math.pi*t/2.4+1)*1.3
     F=put(F,'emo',M(278,1340,s,rot,0,bob))
-    # bubble: pop at frame 67, anchor tail
-    if i>=67:
-        u=(i-67)/11; sc=back(u,2.2); fb=math.sin(2*math.pi*(t-2.6)/2.8)*4 if i>78 else 0
-        F=put(F,'bub',M(190,1108,max(sc,0.01),0,0,fb),op=min(1,(i-67)/4+0.25))
+    # bubble: always visible, gentle float
+    fb=math.sin(2*math.pi*t/2.8)*4
+    F=put(F,'bub',M(190,1108,1,0,0,fb))
     # hand 112-156
     if 112<=i<=156:
         ein=ease_out((i-112)/9); op=1 if i<150 else (156-i)/6
