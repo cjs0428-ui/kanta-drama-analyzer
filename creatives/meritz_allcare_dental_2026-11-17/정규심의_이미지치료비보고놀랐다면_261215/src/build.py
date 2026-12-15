@@ -10,7 +10,21 @@ PRE = '(에코)메리츠화재_올케어치아_메타(인스타그램·페이스
 HIST = ('<심의필 히스토리>\n문서번호 : \n접수 날짜 : \n심의완료 여부 : \n준법심의필 : \n준법심의 승인일자 : \n손해보험협회 심의필 : \n\n'
         '(신규 정규심의 건 · 기존 심의필 없음)')
 
+EDIT = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'edited')
+
+
+def swap_edited(prs):
+    # src/edited/<원본 이미지 md5[:10]>.png (make_edited.py 생성) 로 이미지 교체 → 심의안·첨부 원안 동시 반영
+    import hashlib
+    for part in prs.part.package.iter_parts():
+        if part.partname.startswith('/ppt/media/'):
+            f = os.path.join(EDIT, hashlib.md5(part.blob).hexdigest()[:10] + '.png')
+            if os.path.exists(f) and str(part.partname).endswith('.png'):
+                part._blob = open(f, 'rb').read()
+
+
 p = Presentation(SRC)
+swap_edited(p)
 S = list(p.slides)
 MA, EA, MB, EB, MC, EC = S[5], S[6], S[7], S[8], S[9], S[10]
 
@@ -82,6 +96,7 @@ p.save(fn); print(fn, len(p.slides))
 
 # ---------- 첨부: 기획의도(+부가설명) · 매체가이드 · 노출지면 · 컬렉션 노출예시 · 증빙
 q = Presentation(SRC)
+swap_edited(q)
 Q = list(q.slides)
 plan, guide, expo, cexpo, proof = Q[4], Q[2], Q[3], Q[11], Q[12]
 fix_mock(Q[5], '치료비 보고 놀랐다면'); fix_mock(Q[7], '잇몸질환 2,000만명'); fix_mock(Q[9], '컬렉션', coll=True)
