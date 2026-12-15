@@ -32,7 +32,7 @@ def G(dy, cta, notes, nb):
              ('glyph', 'headline_비갱신형100세', (201, 403 + dy, 881, 504 + dy), '비갱신형 100세'),
              ('glyph', 'headline_건강보험', (342, 522 + dy, 739, 622 + dy), '건강보험'), cta]
             + [('text', f'text_note_{i+1}', b, t) for i, (b, t) in enumerate(zip(nb, notes))])
-D = lambda o: [('obj', LOGO[0], (25, 30 + o[0], 650, 84 + o[0])), ('glyph', 'bubble_너이거알았어', o[1], '너 이거 알았어? @@'),
+D = lambda o: [('obj', LOGO[0], (25, 30 + o[0], 780, 90 + o[0])), ('glyph', 'bubble_너이거알았어', o[1], '너 이거 알았어? @@'),
                ('glyph', 'headline_실비말고세컨보험도_필요한이유', o[2], '실비 말고 세컨보험도 / 필요한 이유')]
 SPEC = {
  'P1': ('보라_비갱신형100세_1080x1080', P(0, ('box', 'cta_bar_내예상보험료', (0, 952, 1080, 1080), CTA))),
@@ -41,8 +41,8 @@ SPEC = {
         [(28, 769, 1010, 798), (28, 812, 140, 838), (28, 855, 822, 881), (28, 898, 949, 927), (27, 941, 346, 970)])),
  'G2': ('초록_비갱신형100세특약_1080x1920', G(288, ('box', 'cta_btn_내예상보험료', (40, 1037, 1040, 1143), CTA), NOTE2,
         [(25, 1226, 941, 1260), (25, 1270, 395, 1299), (25, 1312, 960, 1343), (25, 1356, 951, 1389), (24, 1399, 559, 1432)])),
- 'D1': ('세컨보험_실비말고세컨보험도_1080x1080', D((0, (250, 330, 820, 425), (10, 425, 1070, 730)))),
- 'D2': ('세컨보험_실비말고세컨보험도_1080x1920', D((270, (500, 590, 900, 680), (0, 680, 1080, 1060)))),
+ 'D1': ('세컨보험_실비말고세컨보험도_1080x1080', D((0, (200, 330, 880, 425), (0, 425, 1080, 740)))),
+ 'D2': ('세컨보험_실비말고세컨보험도_1080x1920', D((270, (200, 560, 980, 705), (0, 705, 1080, 1090)))),
 }
 def png64(im):
     b = io.BytesIO(); im.save(b, 'PNG', optimize=True); return base64.b64encode(b.getvalue()).decode()
@@ -85,7 +85,7 @@ for k, (name, els) in SPEC.items():
             reg = F[y0:y1, x0:x1].astype(int); inner = dist[y0:y1, x0:x1] > 25
             bc = np.median(reg[inner], 0)
             dd = np.abs(reg - bc).max(2)
-            shape = cv2.erode(cv2.morphologyEx(inner.astype(np.uint8), cv2.MORPH_CLOSE, np.ones((25, 25), np.uint8)), np.ones((9, 9), np.uint8)) > 0
+            shape = cv2.erode(cv2.morphologyEx(cv2.copyMakeBorder(inner.astype(np.uint8), 30, 30, 30, 30, cv2.BORDER_CONSTANT, value=0), cv2.MORPH_CLOSE, np.ones((25, 25), np.uint8)), np.ones((9, 9), np.uint8))[30:-30, 30:-30] > 0
             tm = (dd > 60) & shape   # 박스 도형 내부(가장자리·둥근 모서리 제외)의 글자 픽셀
             ys, xs = np.nonzero(tm)
             tb = (x0 + xs.min(), y0 + ys.min(), x0 + xs.max() + 1, y0 + ys.max() + 1)

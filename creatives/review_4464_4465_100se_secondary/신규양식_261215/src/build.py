@@ -1,5 +1,5 @@
 """4464(메타)/4465(틱톡) 보라초록세컨100세건강 → 협회심의 신규양식(12/08 가이드·12/09 메일) 심의안·첨부 분리
-usage: python3 build.py  (소재·문구는 261113_수정_2 PPT 그대로, 양식만 이관)"""
+usage: python3 make_plate.py && python3 make_edited.py && python3 build.py && python3 make_svg.py  (소재·문구는 261113_수정_2 PPT 그대로, 양식만 이관)"""
 import copy, io, os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from orig import *
@@ -70,22 +70,25 @@ def mock_tt(s, src4, k, key, n):
     set_text(find(s, 'Rectangle 73'), [[('준법심의 대상 문구  ', {'bold': True, 'color': BLUE}), ('① 광고 텍스트 ② 행동유도', {'size': 9, 'color': GRAY})]])
     set_text(find(s, 'Rounded Rectangle 69'), [[('협회심의 대상', {'bold': True, 'size': 12})], [(f'{NM[key].split(" · ")[0]} 이미지 · 협회 심의필 포함', {'size': 9.5})]])
 
-def enl(s, key, n, img, size):
-    set_text(find(s, '상단 박스'), f'[심의원안{n}] 확대 버전')
-    pic = [sh for sh in s.shapes if sh.shape_type == 13][0]; set_blob(s, pic, img)
-    lab = [sh for sh in s.shapes if sh.name.startswith('Rounded Rectangle')][0]
-    set_text(lab, [[('협회심의 대상', {'bold': True})], [(f'{NM[key]} · 이미지 내 협회 심의필 기재', {})]])
-    cap = [sh for sh in s.shapes if sh.has_text_frame and '대표 사이즈' in sh.text_frame.text][0]
-    set_text(cap, f'{NM[key].split(" · ")[0]} · {size} (대표 사이즈)')
+def plain(p, base, img, tall):
+    """심의안 1장 = 크리에이티브 이미지 1장 · 흰 배경 · 상단 바/라벨/소재명/캡션 없음 · 슬라이드 정중앙(가로·세로) 배치"""
+    s = dup_slide(p, base)
+    for sh in list(s.shapes): remove(sh)
+    s._element.set('showMasterSp', '0')
+    cs = s._element.cSld; bg = cs.find(qn('p:bg'))
+    if bg is not None: cs.remove(bg)
+    bg = etree.SubElement(cs, qn('p:bg')); cs.remove(bg); cs.insert(0, bg)
+    bp = etree.SubElement(bg, qn('p:bgPr')); sf = etree.SubElement(bp, qn('a:solidFill'))
+    etree.SubElement(sf, qn('a:srgbClr')).set('val', 'FFFFFF'); etree.SubElement(bp, qn('a:effectLst'))
+    W, Hh = p.slide_width, p.slide_height; m = Inches(0.4)
+    h = Hh - 2 * m; w = int(h * (9 / 16 if tall else 1))
+    s.shapes.add_picture(img, int((W - w) / 2), int((Hh - h) / 2), w, h)
+    return s
 
 def build(doc, media, tplk, srcf, mock_idx, ads, mockfn, size, guide_fix, label):
     src = Presentation(SRC + srcf); S = list(src.slides)
     p = Presentation(TPL % tplk); T = list(p.slides)
-    order = []
-    pairs = [(T[5], T[6])] + [(dup_slide(p, T[5]), dup_slide(p, T[6])) for _ in ads[1:]]
-    for n, ((key, k, img), (m, e)) in enumerate(zip(ads, pairs), 1):
-        mockfn(m, S[mock_idx], k, key, n); set_blob(m, find(m, '그림 5'), img); enl(e, key, n, img, size)
-        order += [m, e]
+    order = [plain(p, T[6], img, size.endswith('1920')) for (key, k, img) in ads]
     rest = [s for s in p.slides if all(s is not o for o in order)]
     reorder(p, order + rest)
     for s in rest: delete_slide(p, s)
@@ -95,11 +98,16 @@ def build(doc, media, tplk, srcf, mock_idx, ads, mockfn, size, guide_fix, label)
     renumber(p)
     fn = OUT + f'{doc}_(에코)메리츠화재_{media}_정규심의_보라초록세컨100세건강_심의안_{DATE}.pptx'
     p.save(fn); print(fn, len(p.slides))
-    # 첨부: 기획의도(+부가설명) · 매체가이드 · 노출지면 예시
+    # 첨부: 기획의도(+부가설명) · 매체가이드 · 노출지면 예시 · 심의원안(목업) 페이지(맨 뒤)
     q = Presentation(TPL % tplk); Q = list(q.slides)
     plan, guide, expo = Q[4], Q[2], Q[3]
-    reorder(q, [plan, guide, expo] + [s for s in Q if s not in (plan, guide, expo)])
-    for s in list(q.slides)[3:]: delete_slide(q, s)
+    mocks = [Q[5]] + [dup_slide(q, Q[5]) for _ in ads[1:]]
+    for n, ((key, k, img), m) in enumerate(zip(ads, mocks), 1):
+        mockfn(m, S[mock_idx], k, key, n); set_blob(m, find(m, '그림 5'), img)
+    keep = [plan, guide, expo] + mocks
+    others = [s for s in q.slides if all(s is not x for x in keep)]
+    reorder(q, keep + others)
+    for s in others: delete_slide(q, s)
     srct = [sh for sh in S[mock_idx + 1].shapes if sh.has_table][0].table
     vals = {r.cells[0].text.strip(): r.cells[1].text for r in srct.rows}
     add = [sh for sh in S[mock_idx].shapes if sh.name == '직사각형 11'][0].text_frame.text
@@ -136,12 +144,10 @@ def gfix_tt(q, S):
     sh = [x for x in S[2].shapes if x.shape_type == 13][0]
     set_blob(exp, find(exp, 'Picture 49'), blobfile(sh, 'tt_expo.png'))
 
-I = SRC + '이미지_261215/'
+I = OUT + 'src/edited/'  # make_edited.py 결과(협회 심의필 OOOOOO 적용)
 build('2026-4464', '메타', '메타', '2026-4464_에코메리츠화재_메타_정규심의_보라초록세컨100세건강_261113_수정_2.pptx', 4,
-      [('P', 0, I + 'P1_sq.png'), ('G', 0, I + 'G1_sq.png'), ('D', 1, I + 'D1_sq.png')], mock_meta, '1080 x 1080', gfix_meta,
-      '심의원안1(1~2p) 보라 / 심의원안2(3~4p) 초록 / 심의원안3(5~6p) 세컨보험 — 각 소재 = 광고 문구 + 이미지 1장 (대표 1080x1080, 1080x1920 등 사이즈 vari는 변경심의)')
-s65 = Presentation(SRC + '2026-4465_에코메리츠화재_틱톡_정규심의_보라초록세컨100세건강_261113_수정_2.pptx')
-tD = [sh for sh in list(s65.slides)[3].shapes if sh.name == '그림 5'][0]
+      [('P', 0, I + 'P1.png'), ('G', 0, I + 'G1.png'), ('D', 1, I + 'D1.png')], mock_meta, '1080 x 1080', gfix_meta,
+      '심의안 1p 보라 / 2p 초록 / 3p 세컨보험 — 각 소재 = 광고 문구 + 이미지 1장 (대표 1080x1080, 1080x1920 등 사이즈 vari는 변경심의)')
 build('2026-4465', '틱톡', '틱톡', '2026-4465_에코메리츠화재_틱톡_정규심의_보라초록세컨100세건강_261113_수정_2.pptx', 3,
-      [('P', 0, I + 'P2_tall.png'), ('G', 0, I + 'G2_tall.png'), ('D', 1, blobfile(tD, 'tt_D_tall.png'))], mock_tt, '1080 x 1920', gfix_tt,
-      '심의원안1(1~2p) 보라 / 심의원안2(3~4p) 초록 / 심의원안3(5~6p) 세컨보험 — 각 소재 = 광고 텍스트 + 이미지 1장 (대표 1080x1920)')
+      [('P', 0, I + 'P2.png'), ('G', 0, I + 'G2.png'), ('D', 1, I + 'D2.png')], mock_tt, '1080 x 1920', gfix_tt,
+      '심의안 1p 보라 / 2p 초록 / 3p 세컨보험 — 각 소재 = 광고 텍스트 + 이미지 1장 (대표 1080x1920)')
