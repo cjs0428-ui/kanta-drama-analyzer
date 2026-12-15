@@ -49,10 +49,10 @@ TR = j['TR']; SEG = j['SEG']
 add(sfx, chime([nt(81), nt(88)], 1.0), 0.12, 0.08)
 for k in range(4): add(sfx, tick(2600 + 200 * k), 0.05 + 0.1 * k, 0.12)
 for idx, (name, a, bb) in enumerate(SEG):
-    if idx + 1 < len(SEG): add(sfx, whoosh(seed=idx + 3), (bb - TR) / FPS - 0.05, 0.15)
+    if idx + 1 < len(SEG): add(sfx, whoosh(d=0.5, seed=idx + 3), (bb - TR) / FPS - 0.02, 0.13)
     if name.startswith('s'):
-        add(sfx, pop(), (a + 14) / FPS, 0.22)
-        add(sfx, tick(), (a + 24) / FPS, 0.18)
+        add(sfx, pop(), (a + 30) / FPS, 0.22)
+        add(sfx, tick(), (a + 40) / FPS, 0.18)
     if name == 'end':
         add(sfx, chime([nt(84), nt(88), nt(91)], 1.4), a / FPS + 0.05, 0.12)
 mix = bgm * 0.85 + sfx

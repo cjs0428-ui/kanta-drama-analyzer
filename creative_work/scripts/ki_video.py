@@ -17,16 +17,16 @@ INK = (17, 17, 17); BLUE = (53, 197, 240); BG = (243, 243, 243)
 COPY = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'ki_copy.json'), encoding='utf-8'))
 
 SLIDES = [
-    dict(gid='4217088', img='4217088.jpg', anchor=(0.62, 0.63), prod='4217088.jpg'),
-    dict(gid='4219006', img='4219006.jpg', anchor=(0.47, 0.735), prod='4219006.jpg'),
-    dict(gid='4219044', img='4219044.jpg', anchor=(0.78, 0.47), prod='4219044.jpg'),
-    dict(gid='3896806', img='3896806.jpg', anchor=(0.342, 0.685), prod='3896806.jpg'),
+    dict(gid='4217088', img='4217088.jpg', anchor=(0.70, 0.68), foc=(0.58, 0.62), Z=1.32, prod='4217088.jpg'),
+    dict(gid='4219006', img='4219006.jpg', anchor=(0.47, 0.735), foc=(0.45, 0.70), Z=1.48, prod='4219006.jpg'),
+    dict(gid='4219044', img='4219044.jpg', anchor=(0.75, 0.47), foc=(0.68, 0.47), Z=1.55, prod='4219044.jpg'),
+    dict(gid='3896806', img='3896806.jpg', anchor=(0.342, 0.685), foc=(0.38, 0.62), Z=1.80, prod='3896806.jpg'),
 ]
 for s, c in zip(SLIDES, COPY['slides']): s.update(c)
 
-T_COVER = 96; T_SLIDE = 78; T_END = 60; TR = 8
-SEG = [('cover', 0, T_COVER)]
-t = T_COVER
+T_SLIDE = 90; T_END = 60; TR = 16
+SEG = []
+t = 0
 for i in range(4): SEG.append(('s%d' % i, t, t + T_SLIDE)); t += T_SLIDE
 SEG.append(('end', t, t + T_END)); NF = t + T_END
 
@@ -133,7 +133,7 @@ def slide_layers(i, s):
         L['hl'].append(im)
     L['lh'] = hs * 1.32
     # callout card
-    cs = S if R == '9x16' else 0.85
+    cs = 1.25 if R == '9x16' else 1.0
     th = int(116 * cs); pad = int(16 * cs)
     f1 = F(19 * cs, 500); f2 = F(28 * cs, 700); f3 = F(22 * cs, 800)
     nw = max(tw(s['name'], f2), tw('INAP X OHOUSE', f1))
@@ -175,10 +175,19 @@ def focus_for(s):
     if R == '1x1': return (ax, ay - 0.05)
     return (ax, 0.5)
 
-def render_slide(i, k, zt):
+def eio(x):
+    x = min(1, max(0, x)); return 4 * x ** 3 if x < 0.5 else 1 - (-2 * x + 2) ** 3 / 2
+
+def render_slide(i, k, zt=None):
     s = SLIDES[i]; L = LAY[i]
-    z = 1.0 + 0.07 * zt
-    fr, (ax, ay) = photo_frame(PH[i], s['anchor'], z, focus_for(s))
+    zs = {'9x16': 1.0, '1x1': 0.85, '16x9': 0.7}[R]
+    Zm = 1 + (s['Z'] - 1) * zs
+    q = eio((k + TR) / 52.0)
+    drift = 0.025 * max(0, k + TR) / (T_SLIDE + TR)
+    z = 1.0 + (Zm - 1) * q + drift
+    f0 = (0.5, 0.5); f1 = s['anchor'] if R == '16x9' else s['foc']
+    foc = (f0[0] + (f1[0] - f0[0]) * q, f0[1] + (f1[1] - f0[1]) * q)
+    fr, (ax, ay) = photo_frame(PH[i], s['anchor'], z, foc)
     base = fr.convert('RGBA')
     base.alpha_composite(TOPG, (0, 0)); base.alpha_composite(BOTG, (0, H - BOTG.height))
     paste_a(base, BADGE, (W - BADGE.width, 0))
@@ -199,17 +208,17 @@ def render_slide(i, k, zt):
     if not below and cy < text_bottom + 10: cy = ay + 40  # fallback
     cx = min(max(ax - cw / 2, MX), W - MX - cw)
     d = ImageDraw.Draw(base)
-    ap = ramp(k, 14, 20)
+    ap = ramp(k, 30, 36)
     if ap > 0:
         r = 15 * S * (0.6 + 0.4 * ap); al = int(255 * ap)
         d.ellipse([ax - r - 4, ay - r - 4, ax + r + 4, ay + r + 4], fill=(255, 255, 255, int(70 * ap)))
         d.ellipse([ax - r, ay - r, ax + r, ay + r], outline=(255, 255, 255, al), width=max(2, int(3 * S)))
         d.ellipse([ax - 5 * S, ay - 5 * S, ax + 5 * S, ay + 5 * S], fill=(255, 255, 255, al))
-    lp = ramp(k, 18, 27)
+    lp = ramp(k, 34, 42)
     if lp > 0:
         y0 = ay + (17 * S if below else -17 * S); y1 = cy if below else cy + chh
         d.line([ax, y0, ax, y0 + (y1 - y0) * lp], fill=(255, 255, 255, 235), width=max(2, int(3 * S)))
-    ac = ramp(k, 23, 33)
+    ac = ramp(k, 38, 48)
     paste_a(base, L['card'], (cx, cy + 14 * (1 - ac)), ac)
     paste_a(base, DISC_D, (0, H - DISC_D.height))
     return base
@@ -328,16 +337,30 @@ def frame(n):
         if a <= n < b:
             k = n - a
             if j + 1 < len(SEG) and n >= b - TR:
-                p = ease((n - (b - TR) + 1) / TR)
-                A = seg_frame(name, k, b - a)
+                p = eio((n - (b - TR) + 1) / TR)
+                A = seg_frame(name, k, b - a).convert('RGB')
                 nn, na, nb = SEG[j + 1]
-                if nn.startswith('s'):
-                    B = render_slide(int(nn[1]), -1, (n - (b - TR)) / (nb - na + TR))
-                else:
-                    B = END.copy()
-                out = Image.new('RGBA', (W, H)); off = int(W * p)
-                out.paste(A, (-off, 0)); out.paste(B, (W - off, 0))
-                return out
+                kb = n - b  # negative during transition
+                B = render_slide(int(nn[1]), kb).convert('RGB') if nn.startswith('s') else END.convert('RGB')
+                # outgoing: recedes (scale down, slide a little, dim)
+                sa = 1 - 0.08 * p
+                Aw, Ah = int(W * sa), int(H * sa)
+                As = A.resize((Aw, Ah), Image.BILINEAR)
+                As = Image.blend(As, Image.new('RGB', (Aw, Ah), (0, 0, 0)), 0.55 * p)
+                out = Image.new('RGB', (W, H), (0, 0, 0))
+                out.paste(As, (int((W - Aw) / 2 - W * 0.18 * p), int((H - Ah) / 2)))
+                # incoming: slides over with soft shadow edge and slight settle scale
+                sb = 1.06 - 0.06 * p
+                Bw, Bh = int(W * sb), int(H * sb)
+                Bs = B.resize((Bw, Bh), Image.BILINEAR).crop(((Bw - W) // 2, (Bh - H) // 2, (Bw - W) // 2 + W, (Bh - H) // 2 + H))
+                xb = int(W * (1 - p))
+                if xb > 0:
+                    sh = np.zeros((H, 60), np.float32); sh[:] = np.linspace(0, 0.45, 60)[None, :]
+                    reg = np.asarray(out.crop((max(0, xb - 60), 0, xb, H))).astype(np.float32)
+                    if reg.shape[1] > 0:
+                        reg *= (1 - sh[:, -reg.shape[1]:, None]); out.paste(Image.fromarray(reg.astype(np.uint8)), (max(0, xb - 60), 0))
+                out.paste(Bs, (xb, 0))
+                return out.convert('RGBA')
             return seg_frame(name, k, b - a)
     return END.copy()
 
