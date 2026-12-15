@@ -31,12 +31,10 @@ def enl_pages(src, nm, caps):
         open(f, 'wb').write(blob)
         x, y, w = 4.17, 1.75, 5.0
         s.shapes.add_picture(f, Inches(x), Inches(y), Inches(w), Inches(w))
-        frame(s, x, y, w, w, 'kyo')
-        tb(s, 0.15, 1.38, 9.0, 0.3, f'소재명: {cap} (1080 x 1080) 확대', size=11, bold=True)
-        tb(s, x, y + w + 0.08, w, 0.3, f'{cap} · 1080 x 1080', size=10, bold=True, align='center')
-        label(s, 9.6, 3.9, 2.9, 'kyo', '협회심의 대상', f'{cap} 이미지 · 협회 심의필 기재')
-        arrow(s, 9.6, 4.21, x + w + 0.06, 4.21, 'kyo')
-        legend(s, 8.5, 0.98)
+        for nm_ in ('직사각형 35', '직사각형 36', '직사각형 11'):
+            sh_ = find(s, nm_)
+            if sh_ is not None: remove(sh_)
+        s._element.set('showMasterSp', '0')
         out.append(s)
     return out
 
@@ -65,11 +63,10 @@ def fix_mock(s, nm, coll=False):
 
 
 os.makedirs(OUT + '/_work', exist_ok=True)
-fix_mock(MA, '치료비 보고 놀랐다면'); fix_mock(MB, '잇몸질환 2,000만명'); fix_mock(MC, '컬렉션', coll=True)
 eA = enl_pages(EA, 'A', ['치료비 보고 놀랐다면 #1', '치료비 보고 놀랐다면 #2'])
 eB = enl_pages(EB, 'B', ['잇몸질환 2,000만명 #1(뉴스)', '잇몸질환 2,000만명 #2'])
 eC = enl_pages(EC, 'C', ['컬렉션 커버(웹툰)', '컬렉션 카드1 보철치료', '컬렉션 카드2 골라 담는', '컬렉션 카드3 온가족'])
-order = [MA] + eA + [MB] + eB + [MC] + eC
+order = eA + eB + eC
 rest = [s for s in p.slides if all(s is not o for o in order)]
 reorder(p, order + rest)
 for s in rest:
@@ -87,9 +84,10 @@ p.save(fn); print(fn, len(p.slides))
 q = Presentation(SRC)
 Q = list(q.slides)
 plan, guide, expo, cexpo, proof = Q[4], Q[2], Q[3], Q[11], Q[12]
-keep = [plan, guide, expo, cexpo, proof]
+fix_mock(Q[5], '치료비 보고 놀랐다면'); fix_mock(Q[7], '잇몸질환 2,000만명'); fix_mock(Q[9], '컬렉션', coll=True)
+keep = [plan, guide, expo, cexpo, proof, Q[5], Q[7], Q[9]]
 reorder(q, keep + [s for s in Q if all(s is not k for k in keep)])
-for s in list(q.slides)[5:]:
+for s in list(q.slides)[8:]:
     delete_slide(q, s)
 t = [sh for sh in plan.shapes if sh.has_table][0]
 n0 = len(t.table.rows)
